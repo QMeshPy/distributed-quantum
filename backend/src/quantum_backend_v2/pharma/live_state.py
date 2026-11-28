@@ -17,10 +17,24 @@ class ScorePoint(BaseModel):
     ts: str
 
 
+class CandidatePreview(BaseModel):
+    smiles: str
+    source: str
+
+
+class WorkProgress(BaseModel):
+    label: str
+    completed: int | None = None
+    total: int | None = None
+
+
 class LiveJobState(BaseModel):
     job_id: str
     current_stage: str | None = None
     iteration_count: int = 0
+    stage_started_at: float | None = None
+    candidate: CandidatePreview | None = None
+    work: WorkProgress | None = None
     best_smiles: str | None = None
     best_score: float | None = None
     score_history: list[ScorePoint] = []
@@ -32,7 +46,9 @@ class LiveJobState(BaseModel):
 
 
 def init_live(job_id: str) -> None:
-    _LIVE_STORE[job_id] = LiveJobState(job_id=job_id).model_dump()
+    _LIVE_STORE[job_id] = LiveJobState(
+        job_id=job_id, current_stage="init", stage_started_at=time.time()
+    ).model_dump()
 
 
 def update_live(job_id: str, **kwargs: Any) -> None:

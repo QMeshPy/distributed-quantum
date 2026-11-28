@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
+import type { Stage } from "ngl";
 
 type RepStyle = "cartoon" | "surface" | "ball+stick";
 
 interface Props {
   pdbId: string;
   height?: number;
-  onStageReady?: (stage: any) => void;
 }
 
 const REP_LABELS: { key: RepStyle; label: string }[] = [
@@ -17,10 +17,9 @@ const REP_LABELS: { key: RepStyle; label: string }[] = [
   { key: "ball+stick", label: "Ball+Stick" },
 ];
 
-export function ProteinViewer({ pdbId, height = 380, onStageReady }: Props) {
+export function ProteinViewer({ pdbId, height = 380 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const stageRef = useRef<any>(null);
+  const stageRef = useRef<Stage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [repStyle, setRepStyle] = useState<RepStyle>("cartoon");
@@ -30,6 +29,7 @@ export function ProteinViewer({ pdbId, height = 380, onStageReady }: Props) {
     if (!containerRef.current) return;
 
     let cancelled = false;
+    let observer: ResizeObserver | undefined;
     setLoading(true);
     setError(null);
 
@@ -51,14 +51,15 @@ export function ProteinViewer({ pdbId, height = 380, onStageReady }: Props) {
       stageRef.current = stage;
 
       // Responsive resize
-      const ro = new ResizeObserver(() => stage.handleResize());
-      ro.observe(containerRef.current!);
+      observer = new ResizeObserver(() => stage.handleResize());
+      observer.observe(containerRef.current);
 
       // Load the PDB from RCSB
       stage
         .loadFile(`rcsb://${pdbId.toUpperCase()}`, { defaultRepresentation: false })
-        .then((comp: any) => {
+        .then((comp) => {
           if (cancelled) return;
+          if (!comp) throw new Error("No structure was returned");
 
           // Protein ribbon colored by chain
           comp.addRepresentation("cartoon", {
@@ -84,27 +85,24 @@ export function ProteinViewer({ pdbId, height = 380, onStageReady }: Props) {
 
           stage.autoView();
           setLoading(false);
-          onStageReady?.(stage);
         })
-        .catch((err: Error) => {
-          if (!cancelled) setError(`Could not load ${pdbId}: ${err.message}`);
-          setLoading(false);
-        });
+        .catch(handleLoadError);
+    }).catch(handleLoadError);
 
-      return () => {
-        ro.disconnect();
-      };
-    });
+    function handleLoadError(err: unknown) {
+      if (cancelled) return;
+      setError(err instanceof Error ? `Could not load ${pdbId}: ${err.message}` : `Could not load ${pdbId}`);
+      setLoading(false);
+    }
 
     return () => {
       cancelled = true;
+      observer?.disconnect();
       if (stageRef.current) {
         stageRef.current.dispose();
         stageRef.current = null;
       }
     };
-  // Re-mount when pdbId changes
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pdbId]);
 
   // Toggle representation style
@@ -112,7 +110,7 @@ export function ProteinViewer({ pdbId, height = 380, onStageReady }: Props) {
     const stage = stageRef.current;
     if (!stage) return;
     setRepStyle(style);
-    stage.compList.forEach((comp: any) => {
+    stage.compList.forEach((comp) => {
       comp.removeAllRepresentations();
       if (style === "cartoon") {
         comp.addRepresentation("cartoon", { colorScheme: "chainid", smoothSheet: true });

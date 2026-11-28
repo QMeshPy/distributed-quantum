@@ -23,6 +23,9 @@ export interface LiveJobState {
   job_id: string;
   current_stage: string | null;
   iteration_count: number;
+  stage_started_at?: number | null;
+  candidate?: { smiles: string; source: string } | null;
+  work?: { label: string; completed: number | null; total: number | null } | null;
   best_smiles: string | null;
   best_score: number | null;
   score_history: ScorePoint[];

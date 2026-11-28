@@ -2,11 +2,21 @@
 
 from __future__ import annotations
 
+import time
+
 import numpy as np
 import pytest
+from quantum_backend_v2.api.routers.pharma import _make_live_callback
 
 from quantum_backend_v2.pharma.config import PharmaMode, PharmaWorkflowConfig
-from quantum_backend_v2.pharma.live_state import clear_live, get_live, init_live, update_live
+from quantum_backend_v2.pharma.live_state import (
+    CandidatePreview,
+    WorkProgress,
+    clear_live,
+    get_live,
+    init_live,
+    update_live,
+)
 from quantum_backend_v2.pharma.models import MolecularFragment
 from quantum_backend_v2.pharma.orchestrator import (
     MAX_FRAGMENTS_PER_DOCKING_PASS,
@@ -112,3 +122,32 @@ def test_live_state_carries_peer_tasks_and_a_server_clock():
     live = get_live("job-guard-test")
     clear_live("job-guard-test")
     assert live.peer_tasks == [record] and live.server_time > 0
+
+
+def test_live_callback_keeps_the_working_structure_separate_from_the_best_score():
+    job = "job-progress-test"
+    init_live(job)
+    update = _make_live_callback(job, time.monotonic())
+    try:
+        update(iteration=1, stage="vqe_computing", peer_tasks=[{"task": 1}])
+        update(candidate=CandidatePreview(smiles="CCO", source="seed"), work=WorkProgress(
+            label="Preparing fragment tasks", completed=1, total=2
+        ))
+        live = get_live(job)
+        assert live is not None and live.candidate is not None and live.work is not None
+        assert live.candidate.smiles == "CCO"
+        assert live.work.completed == 1
+        assert live.stage_started_at is not None and live.stage_started_at <= live.server_time
+        assert live.best_score is None
+        update(stage="scoring", smiles="CCO", score=-5.0)
+        update(iteration=2, candidate=CandidatePreview(smiles="CC", source="revision"))
+        update(smiles="CC", score=-3.0)
+        latest = get_live(job)
+        assert latest is not None and latest.candidate is not None
+        assert latest.candidate.smiles == "CC"
+        assert (latest.best_smiles, latest.best_score) == ("CCO", -5.0)
+        assert [point.iteration for point in latest.score_history] == [1, 2]
+        assert latest.work is None
+        assert latest.peer_tasks == []
+    finally:
+        clear_live(job)

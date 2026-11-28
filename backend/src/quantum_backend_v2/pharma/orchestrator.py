@@ -11,6 +11,7 @@ import numpy as np
 from quantum_backend_v2.application.peer_tasks import PeerTaskDispatcher
 from quantum_backend_v2.pharma.cache import FragmentCache
 from quantum_backend_v2.pharma.config import PharmaMode, PharmaWorkflowConfig
+from quantum_backend_v2.pharma.live_state import CandidatePreview, WorkProgress
 from quantum_backend_v2.pharma.models import (
     DockingPose,
     MolecularFragment,
@@ -138,7 +139,8 @@ class PharmaOrchestrator:
 
                 if self._cfg.iterative and iteration < self._cfg.max_iterations - 1 and admet_result:
                     self.state = PharmaState.REFINING
-                    self._live(stage="refining")
+                    self._live(stage="refining", work=WorkProgress(label="Reviewing the current structure"))
+                    self._log("refine", "Reviewing the current structure for the next iteration", "refining")
                     hop = self._hopper.hop(
                         smiles=candidate_smiles[0] if candidate_smiles else "",
                         admet=admet_result,
@@ -147,7 +149,6 @@ class PharmaOrchestrator:
                         prev_beta=prev_beta,
                         prev_gamma=prev_gamma,
                     )
-                    self._log("refine", f"Scaffold hopper: evaluating hop from current scaffold", "refining")
                     if hop.needs_hop and not self._hop_is_valid(hop.replacement_smiles):
                         hop.needs_hop = False
                     if hop.needs_hop:
@@ -165,6 +166,12 @@ class PharmaOrchestrator:
                         )
                         self._log("refine", f"  Hop → {hop.replacement_smiles[:48] if len(hop.replacement_smiles)>48 else hop.replacement_smiles}  reason: {hop.hop_reason}", "refining")
                         candidate_smiles = [hop.replacement_smiles] + candidate_smiles[1:]
+                        self._live(
+                            candidate=CandidatePreview(smiles=hop.replacement_smiles, source="revision"),
+                            work=WorkProgress(label="Revised structure selected"),
+                        )
+                    else:
+                        self._live(work=WorkProgress(label="Current structure retained"))
 
             self._build_candidates(descriptors, docking_result, vqc_score, admet_result, candidate_smiles)
             self.state = PharmaState.COMPLETED
@@ -178,8 +185,9 @@ class PharmaOrchestrator:
     async def _run_stage_1(self) -> None:
         self.state = PharmaState.FILTERING
         self._log("stage", "Stage 1 — Lipinski filter: validating seed scaffold", "filtering")
-        self._live(stage="filtering")
+        self._live(stage="filtering", work=WorkProgress(label="Checking the run inputs"))
         if self._cfg.mode == PharmaMode.OPTIMIZATION and self._cfg.initial_ligand_smiles:
+            self._live(candidate=CandidatePreview(smiles=self._cfg.initial_ligand_smiles, source="seed"))
             from quantum_backend_v2.pharma.models import VQEDescriptors
 
             dummy = VQEDescriptors(
@@ -196,32 +204,42 @@ class PharmaOrchestrator:
     async def _run_stage_2(self) -> list[str]:
         self.state = PharmaState.GENERATING
         self._log("stage", f"Stage 2 — QWGAN: generating candidate pool (mode={self._cfg.mode.value})", "generating")
-        self._live(stage="generating")
         if self._cfg.mode == PharmaMode.OPTIMIZATION and self._cfg.initial_ligand_smiles:
+            self._live(stage="generating", work=WorkProgress(label="Carrying the submitted seed into evaluation"))
             return [self._cfg.initial_ligand_smiles]
+        self._live(stage="generating", work=WorkProgress(label="Building the candidate pool"))
         out = self._generator.generate(
             mode=self._cfg.mode,
             n_samples=self._cfg.candidate_count,
             seed_smiles=self._cfg.initial_ligand_smiles,
         )
-        return out.smiles[: self._cfg.candidate_count]
+        candidates = out.smiles[: self._cfg.candidate_count]
+        if candidates:
+            self._live(
+                candidate=CandidatePreview(smiles=candidates[0], source="pool"),
+                work=WorkProgress(label="Selected the first structure from the candidate pool"),
+            )
+        return candidates
 
     async def _run_stages_3_4(
         self, candidate_smiles: list[str]
     ) -> tuple[list[MolecularFragment], dict[str, VQEDescriptors]]:
         self.state = PharmaState.FRAGMENTING
         self._log("stage", f"Stage 3 — fragment decomposition: {candidate_smiles[0] if candidate_smiles else 'n/a'}", "fragmenting")
-        self._live(stage="fragmenting")
+        self._live(stage="fragmenting", work=WorkProgress(label="Identifying fragments in the working structure"))
         ligand = candidate_smiles[0] if candidate_smiles else "c1ccccc1"
         fragments = self._decomposer.decompose(ligand)
 
         self.state = PharmaState.VQE_COMPUTING
-        self._live(stage="vqe_computing")
+        self._live(stage="vqe_computing", work=WorkProgress(label="Checking fragment cache", completed=0, total=len(fragments)))
         self._log("vqe", f"Stage 4 — VQE for {len(fragments)} fragment(s)", "vqe_computing")
         runs = await self._vqe_executor.run_many(
             fragments,
             on_event=lambda message: self._log("vqe", message, "vqe_computing"),
             on_progress=lambda records: self._live(peer_tasks=records),
+            on_work=lambda label, completed, total: self._live(
+                work=WorkProgress(label=label, completed=completed, total=total)
+            ),
         )
         descriptors: dict[str, VQEDescriptors] = {}
         for frag in fragments:
@@ -258,7 +276,6 @@ class PharmaOrchestrator:
     ) -> Any:
         self.state = PharmaState.DOCKING
         self._log("stage", f"Stage 5 — QAOA docking: placing {len(fragments)} fragment(s) on binding grid", "docking")
-        self._live(stage="docking")
         clash = np.zeros((DOCKING_SITES, DOCKING_SITES))
         binding_grid = np.zeros((DOCKING_SITES, DOCKING_SITES, 3, 3))
         size = MAX_FRAGMENTS_PER_DOCKING_PASS
@@ -271,23 +288,24 @@ class PharmaOrchestrator:
                 "are not modelled",
                 "docking",
             )
-        results = [
-            self._docking.dock(
+        results = []
+        self._live(stage="docking", work=WorkProgress(label="Evaluating placement passes", completed=0, total=len(passes)))
+        for completed, chunk in enumerate(passes, start=1):
+            results.append(self._docking.dock(
                 fragments=chunk,
                 descriptors=descriptors,
                 binding_site_grid=binding_grid,
                 clash_matrix=clash,
                 warm_start_beta=prev_beta,
                 warm_start_gamma=prev_gamma,
-            )
-            for chunk in passes
-        ]
+            ))
+            self._live(work=WorkProgress(label="Evaluating placement passes", completed=completed, total=len(passes)))
         return results[0] if len(results) == 1 else _merge_docking(results)
 
     async def _run_stage_6(self, smiles: str, docking_result: Any) -> tuple:
         self.state = PharmaState.SCORING
         self._log("stage", "Stage 6 — VQC scoring + ADMET filter", "scoring")
-        self._live(stage="scoring")
+        self._live(stage="scoring", work=WorkProgress(label="Estimating affinity for the current structure"))
         if docking_result is None or not smiles:
             return None, None
         pose = DockingPose(
@@ -300,10 +318,11 @@ class PharmaOrchestrator:
             dc_qaoa_alpha=docking_result.dc_alpha,
         )
         vqc_score = self._scorer.score(pose)
-        admet_result = self._admet.evaluate(smiles)
         if vqc_score:
             self._log("score", f"  Binding affinity: {vqc_score.binding_affinity_kcal:.2f} kcal/mol  confidence [{vqc_score.confidence_interval[0]:.2f}, {vqc_score.confidence_interval[1]:.2f}]  SMILES:{smiles}", "scoring")
             self._live(smiles=smiles, score=vqc_score.binding_affinity_kcal)
+        self._live(work=WorkProgress(label="Checking the estimated molecular properties"))
+        admet_result = self._admet.evaluate(smiles)
         if admet_result:
             self._log("admet", f"  ADMET {'PASS' if admet_result.passes else 'FAIL'} — MW={admet_result.molecular_weight:.1f}  LogP={admet_result.logp:.2f}  QED={admet_result.qed_score:.3f}  SA={admet_result.synthetic_accessibility:.2f}", "scoring")
             if admet_result.passes:

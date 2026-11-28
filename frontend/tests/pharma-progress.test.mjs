@@ -1,0 +1,62 @@
+import { expect, test } from "bun:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PharmaStageInspector } from "../src/features/pharma/components/pharma-stage-inspector";
+import { parsePdbReference } from "../src/features/pharma/lib/pdb-reference";
+import { parseScienceLog } from "../src/features/pharma/lib/pharma-science";
+import { pharmaSubmission } from "../src/features/pharma/lib/pharma-submission";
+
+test("recovers the actual working structure from an older run before its first score", () => {
+  const report = parseScienceLog([
+    { message: "Iteration 1/3" },
+    { message: "Stage 3 — fragment decomposition: CCO" },
+    { message: "Stage 4 — VQE for 2 fragment(s)" },
+  ]);
+  expect(report.workingCandidate).toEqual({ iteration: 1, smiles: "CCO" });
+  expect(report.molecules).toEqual([]);
+  const next = parseScienceLog([{ message: "Stage 3 — fragment decomposition: CCO" }, { message: "Iteration 2/3" }]);
+  expect(next.workingCandidate).toBeNull();
+});
+
+test("custom submission normalizes PDB IDs and only sends a visible seed", () => {
+  const fields = { target_pdb_id: " 1iep ", initial_ligand_smiles: " CCO ", max_iterations: 4, candidate_count: 35 };
+  expect(pharmaSubmission.parse({ ...fields, mode: "optimization" })).toEqual({
+    mode: "optimization", target_pdb_id: "1IEP", initial_ligand_smiles: "CCO", max_iterations: 4, candidate_count: 35,
+  });
+  expect(pharmaSubmission.parse({ ...fields, mode: "discovery" }).initial_ligand_smiles).toBeUndefined();
+  expect(pharmaSubmission.safeParse({ ...fields, mode: "discovery", initial_ligand_smiles: "C".repeat(501) }).success).toBe(true);
+  expect(pharmaSubmission.safeParse({ ...fields, mode: "optimization", initial_ligand_smiles: "C".repeat(501) }).success).toBe(false);
+  expect(pharmaSubmission.safeParse({ ...fields, mode: "discovery", target_pdb_id: "../1IEP" }).success).toBe(false);
+});
+
+test("uses the PubMed field returned by RCSB when the primary citation lacks a DOI", () => {
+  const reference = parsePdbReference("1IEP", {
+    struct: { title: "Crystal structure of the c-Abl kinase domain" },
+    exptl: [{ method: "X-RAY DIFFRACTION" }],
+    rcsb_entry_info: { resolution_combined: [2.1] },
+    rcsb_primary_citation: { title: "Crystal structures of the kinase domain of c-Abl", year: 2002, pdbx_database_id_PubMed: 12154025 },
+  });
+  expect(reference.resolution).toBe(2.1);
+  expect(reference.citation?.url).toBe("https://pubmed.ncbi.nlm.nih.gov/12154025/");
+});
+
+test("shows current activity before scoring and excludes the previous iteration's events", () => {
+  const html = renderToStaticMarkup(createElement(PharmaStageInspector, {
+    stage: "vqe_computing",
+    current: "vqe_computing",
+    isRunning: true,
+    status: "running",
+    live: { work: { label: "Preparing fragment tasks", completed: 2, total: 5 } },
+    lines: [
+      { ts: "1", level: "vqe", stage: "vqe_computing", message: "Old worker result" },
+      { ts: "2", level: "iter", stage: "iteration", message: "Iteration 2/3" },
+      { ts: "3", level: "vqe", stage: "vqe_computing", message: "Checking cache" },
+    ],
+    stageSeconds: "17s",
+    delayed: false,
+  }));
+  expect(html).toContain("2 / 5");
+  expect(html).toContain("17s in this stage");
+  expect(html).toContain("Checking cache");
+  expect(html).not.toContain("Old worker result");
+});

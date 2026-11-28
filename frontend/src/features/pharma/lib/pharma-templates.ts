@@ -13,8 +13,6 @@ export type PharmaTemplate = {
   indication: string;
 };
 
-export const DEFAULT_PHARMA_TEMPLATE_ID = "covid-main-protease";
-
 export const PHARMA_TEMPLATES: PharmaTemplate[] = [
   {
     id: "covid-main-protease",
@@ -37,9 +35,9 @@ export const PHARMA_TEMPLATES: PharmaTemplate[] = [
     ],
   },
   {
-    id: "egfr-inhibitor",
-    title: "EGFR Kinase Inhibitor",
-    target_name: "EGFR (ErbB1)",
+    id: "abl-kinase",
+    title: "c-Abl Kinase",
+    target_name: "c-Abl kinase domain",
     indication: "Oncology",
     target_pdb_id: "1IEP",
     mode: "optimization",
@@ -48,12 +46,11 @@ export const PHARMA_TEMPLATES: PharmaTemplate[] = [
     max_iterations: 8,
     candidate_count: 150,
     description:
-      "Optimise an erlotinib-like scaffold in the EGFR ATP-binding pocket — a canonical benchmark for structure-based drug design tools.",
+      "Start from an example scaffold using the c-Abl structure deposited as 1IEP.",
     tags: ["Optimization", "Oncology", "Kinase"],
     highlights: [
-      "Classical drug-discovery benchmark target",
-      "Erlotinib-inspired seed ligand",
-      "Tracks known resistance mutations",
+      "RCSB entry 1IEP contains a deposited c-Abl–imatinib complex",
+      "The submitted seed is an editable example",
     ],
   },
   {

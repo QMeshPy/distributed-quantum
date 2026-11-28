@@ -124,7 +124,7 @@ export function ConvergencePlot({ molecules, fallback }: { molecules: EvaluatedM
           />
           <Line dataKey="best" type="stepAfter" stroke={C.muted} strokeWidth={1.25} strokeDasharray="4 3" dot={false} isAnimationActive={false} />
           <Scatter dataKey="dg" fill={C.dg} isAnimationActive={false}>
-            <ErrorBar dataKey="err" direction="y" width={5} stroke={C.dg} strokeWidth={1.25} />
+            {molecules.length > 0 && <ErrorBar dataKey="err" direction="y" width={5} stroke={C.dg} strokeWidth={1.25} />}
           </Scatter>
         </ComposedChart>
       </ResponsiveContainer>

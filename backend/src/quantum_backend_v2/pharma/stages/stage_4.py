@@ -104,6 +104,7 @@ class VQEExecutor:
         fragments: list[MolecularFragment],
         on_event: Callable[[str], None] = lambda message: None,
         on_progress: Callable[[list[dict[str, Any]]], None] = lambda records: None,
+        on_work: Callable[[str, int | None, int | None], None] = lambda label, done, total: None,
     ) -> dict[str, FragmentRun]:
         """Compute every fragment, spreading the VQE runs over the peers. Never raises per fragment.
 
@@ -112,19 +113,28 @@ class VQEExecutor:
         """
         runs: dict[str, FragmentRun] = {}
         todo: list[MolecularFragment] = []
-        for fragment in fragments:
+        for checked, fragment in enumerate(fragments, start=1):
             cached = await self._cached(fragment)
             if cached is not None:
                 runs[fragment.fragment_id] = FragmentRun(cached, ["cache"])
             else:
                 todo.append(fragment)
+            on_work("Checking fragment cache", checked, len(fragments))
         if not todo:
             return runs
 
-        built = await asyncio.gather(
-            *(asyncio.to_thread(self._problem, fragment) for fragment in todo),
-            return_exceptions=True,
-        )
+        prepared = 0
+        on_work("Preparing fragment tasks", prepared, len(todo))
+
+        async def prepare(fragment: MolecularFragment) -> dict[str, Any]:
+            nonlocal prepared
+            try:
+                return await asyncio.to_thread(self._problem, fragment)
+            finally:
+                prepared += 1
+                on_work("Preparing fragment tasks", prepared, len(todo))
+
+        built = await asyncio.gather(*(prepare(fragment) for fragment in todo), return_exceptions=True)
         problems: dict[str, dict[str, Any]] = {}
         for fragment, outcome in zip(todo, built, strict=True):
             if isinstance(outcome, BaseException):
@@ -176,6 +186,7 @@ class VQEExecutor:
                 record["error"] = detail
             on_progress([dict(r) for r in records])
 
+        on_work("Waiting for fragment task results", None, None)
         outcomes = await self._dispatcher.run(
             PHARMA_VQE,
             [task_input for _, task_input in jobs],

@@ -83,6 +83,7 @@ export const API = {
   PHARMA: {
     LIST: "/api/pharma",
     SUBMIT: "/api/pharma",
+    STRUCTURE: (id: string) => `/api/pharma/structures/${encodeURIComponent(id)}` as const,
     JOB: (id: string) => `/api/pharma/${id}` as const,
     CANCEL: (id: string) => `/api/pharma/${id}` as const,
     LIVE: (id: string) => `/api/pharma/${id}/live` as const,

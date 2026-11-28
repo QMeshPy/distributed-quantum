@@ -1,553 +1,169 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
-import { z } from "zod/v4";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowRight, ExternalLink, FlaskConical, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  FlaskConical,
-  Dna,
-  Search,
-  Loader2,
-  Tag,
-  ArrowRight,
-  Microscope,
-  Zap,
-  Atom,
-  Brain,
-  Shield,
-  Activity,
-  SlidersHorizontal,
-} from "lucide-react";
+import type { z } from "zod/v4";
 import { Button } from "@/components/ui/button";
-import { useSubmitPharma } from "@/features/pharma";
 import { ROUTES } from "@/constants";
-import type { PharmaMode } from "@/features/pharma";
-import {
-  PHARMA_TEMPLATES,
-  DEFAULT_PHARMA_TEMPLATE_ID,
-  getPharmaTemplateById,
-} from "../lib/pharma-templates";
-import type { PharmaTemplate } from "../lib/pharma-templates";
+import { usePdbReference } from "../hooks/use-pdb-reference";
+import { useSubmitPharma } from "../hooks/use-submit-pharma";
+import { pharmaFormSchema, pharmaSubmission } from "../lib/pharma-submission";
+import { normalizePdbId, pdbEntryUrl, PDB_ID } from "../lib/pdb-reference";
+import { PHARMA_TEMPLATES, type PharmaTemplate } from "../lib/pharma-templates";
 
-// ── Visual metadata per template ──────────────────────────────────────────────
-
-type TemplateMeta = {
-  icon: typeof Atom;
-  accent: string;
-  accentBg: string;
-  previewBg: string;
-  previewText: string;
-  tagBg: string;
-  tagText: string;
-  borderActive: string;
+const EMPTY_FORM = {
+  mode: "discovery" as const,
+  target_pdb_id: "",
+  initial_ligand_smiles: "",
+  max_iterations: 5,
+  candidate_count: 100,
 };
-
-const TEMPLATE_META: Record<string, TemplateMeta> = {
-  "covid-main-protease": {
-    icon: Zap,
-    accent: "text-sky-300",
-    accentBg: "bg-sky-400/10 ring-sky-400/25",
-    previewBg: "bg-sky-950/30",
-    previewText: "text-sky-300/60 group-hover:text-sky-300/80",
-    tagBg: "bg-sky-400/10",
-    tagText: "text-sky-300/60",
-    borderActive: "border-sky-400/30",
-  },
-  "egfr-inhibitor": {
-    icon: Activity,
-    accent: "text-violet-300",
-    accentBg: "bg-violet-400/10 ring-violet-400/25",
-    previewBg: "bg-violet-950/30",
-    previewText: "text-violet-300/60 group-hover:text-violet-300/80",
-    tagBg: "bg-violet-400/10",
-    tagText: "text-violet-300/60",
-    borderActive: "border-violet-400/30",
-  },
-  "hsp90-discovery": {
-    icon: Atom,
-    accent: "text-emerald-300",
-    accentBg: "bg-emerald-400/10 ring-emerald-400/25",
-    previewBg: "bg-emerald-950/30",
-    previewText: "text-emerald-300/60 group-hover:text-emerald-300/80",
-    tagBg: "bg-emerald-400/10",
-    tagText: "text-emerald-300/60",
-    borderActive: "border-emerald-400/30",
-  },
-  "ache-alzheimer": {
-    icon: Brain,
-    accent: "text-amber-300",
-    accentBg: "bg-amber-400/10 ring-amber-400/25",
-    previewBg: "bg-amber-950/30",
-    previewText: "text-amber-300/60 group-hover:text-amber-300/80",
-    tagBg: "bg-amber-400/10",
-    tagText: "text-amber-300/60",
-    borderActive: "border-amber-400/30",
-  },
-  "tnf-alpha-discovery": {
-    icon: Shield,
-    accent: "text-rose-300",
-    accentBg: "bg-rose-400/10 ring-rose-400/25",
-    previewBg: "bg-rose-950/30",
-    previewText: "text-rose-300/60 group-hover:text-rose-300/80",
-    tagBg: "bg-rose-400/10",
-    tagText: "text-rose-300/60",
-    borderActive: "border-rose-400/30",
-  },
-  "jak2-hematology": {
-    icon: Dna,
-    accent: "text-fuchsia-300",
-    accentBg: "bg-fuchsia-400/10 ring-fuchsia-400/25",
-    previewBg: "bg-fuchsia-950/30",
-    previewText: "text-fuchsia-300/60 group-hover:text-fuchsia-300/80",
-    tagBg: "bg-fuchsia-400/10",
-    tagText: "text-fuchsia-300/60",
-    borderActive: "border-fuchsia-400/30",
-  },
-};
-
-const FALLBACK_META = TEMPLATE_META["covid-main-protease"]!;
-
-// ── Tag filter population ─────────────────────────────────────────────────────
-
-const ALL_TAGS = [...new Set(PHARMA_TEMPLATES.flatMap((t) => t.tags))];
-
-// ── Form schema ───────────────────────────────────────────────────────────────
-
-const schema = z
-  .object({
-    mode: z.enum(["optimization", "discovery"]),
-    target_pdb_id: z
-      .string()
-      .min(3, "PDB ID must be at least 3 characters")
-      .max(10, "PDB ID too long")
-      .regex(/^[A-Z0-9]+$/, "PDB ID must be uppercase alphanumeric"),
-    initial_ligand_smiles: z.string().optional(),
-    max_iterations: z.number().int().min(1).max(20),
-    candidate_count: z.number().int().min(10).max(500),
-  })
-  .refine(
-    (v) =>
-      v.mode !== "optimization" ||
-      !v.initial_ligand_smiles ||
-      v.initial_ligand_smiles.length >= 5,
-    {
-      message: "SMILES must be at least 5 characters",
-      path: ["initial_ligand_smiles"],
-    },
-  );
-
-type FormValues = z.infer<typeof schema>;
-
-// ── Main component ────────────────────────────────────────────────────────────
+const INPUT = "w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-white/90 placeholder:text-white/30 focus:border-emerald-400/70 focus:outline-none aria-invalid:border-rose-400/60";
+const LABEL = "mb-1.5 block text-sm font-medium text-white/85";
+const HELP = "mt-1.5 text-xs leading-relaxed text-white/55";
+const ERROR = "mt-1.5 text-xs text-rose-300";
 
 export function PharmaSubmitForm() {
   const router = useRouter();
   const { mutate: submit, isPending } = useSubmitPharma();
+  const [preset, setPreset] = useState<PharmaTemplate | null>(null);
+  const form = useForm<z.input<typeof pharmaFormSchema>>({
+    resolver: zodResolver(pharmaFormSchema),
+    defaultValues: EMPTY_FORM,
+  });
+  const [mode, target] = useWatch({ control: form.control, name: ["mode", "target_pdb_id"] });
+  const id = normalizePdbId(target ?? "");
+  const reference = usePdbReference(id);
+  const validId = PDB_ID.test(id);
+  const { errors, isDirty, isSubmitting } = form.formState;
 
-  const defaultTemplate = getPharmaTemplateById(DEFAULT_PHARMA_TEMPLATE_ID)!;
+  const choosePreset = (item: PharmaTemplate | null) => {
+    setPreset(item);
+    form.reset(item ? {
+      mode: item.mode,
+      target_pdb_id: item.target_pdb_id,
+      initial_ligand_smiles: item.initial_ligand_smiles ?? "",
+      max_iterations: item.max_iterations,
+      candidate_count: item.candidate_count,
+    } : EMPTY_FORM);
+  };
 
-  const [activeTemplateId, setActiveTemplateId] = useState<string>(
-    defaultTemplate.id,
-  );
-  const [filterTag, setFilterTag] = useState<string | null>(null);
-
-  const {
-    register,
-    handleSubmit,
-    watch,
-    setValue,
-    formState: { errors },
-  } = useForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      mode: defaultTemplate.mode,
-      target_pdb_id: defaultTemplate.target_pdb_id,
-      initial_ligand_smiles: defaultTemplate.initial_ligand_smiles ?? "",
-      max_iterations: defaultTemplate.max_iterations,
-      candidate_count: defaultTemplate.candidate_count,
-    },
+  const onSubmit = form.handleSubmit(async (values) => {
+    const payload = pharmaSubmission.parse(values);
+    if (reference.data === null) {
+      form.setError("target_pdb_id", { message: "No RCSB entry was found for this ID." }, { shouldFocus: true });
+      return;
+    }
+    if (payload.initial_ligand_smiles) {
+      try {
+        const { Molecule } = await import("openchemlib");
+        if (!Molecule.fromSmiles(payload.initial_ligand_smiles).getAllAtoms()) throw new Error("Empty structure");
+      } catch {
+        form.setError("initial_ligand_smiles", { message: "Enter a valid SMILES structure." }, { shouldFocus: true });
+        return;
+      }
+    }
+    submit(payload, {
+      onSuccess: ({ job_id }) => {
+        toast.success("Run queued");
+        router.push(ROUTES.pharmaJob(job_id));
+      },
+      onError: (error) => form.setError("root.server", { message: error.message }),
+    });
   });
 
-  const mode = watch("mode");
-
-  const handleTemplateSelect = useCallback(
-    (template: PharmaTemplate) => {
-      setActiveTemplateId(template.id);
-      setValue("mode", template.mode);
-      setValue("target_pdb_id", template.target_pdb_id);
-      setValue("initial_ligand_smiles", template.initial_ligand_smiles ?? "");
-      setValue("max_iterations", template.max_iterations);
-      setValue("candidate_count", template.candidate_count);
-    },
-    [setValue],
-  );
-
-  function onSubmit(values: FormValues): void {
-    submit(
-      {
-        mode: values.mode as PharmaMode,
-        target_pdb_id: values.target_pdb_id,
-        initial_ligand_smiles: values.initial_ligand_smiles || undefined,
-        max_iterations: values.max_iterations,
-        candidate_count: values.candidate_count,
-      },
-      {
-        onSuccess: (res) => {
-          toast.success("Pipeline queued successfully");
-          router.push(ROUTES.pharmaJob(res.job_id));
-        },
-        onError: (err) => {
-          toast.error(err instanceof Error ? err.message : "Submission failed");
-        },
-      },
-    );
-  }
-
-  const filteredTemplates = filterTag
-    ? PHARMA_TEMPLATES.filter((t) => t.tags.includes(filterTag))
-    : PHARMA_TEMPLATES;
-
   return (
-    <div className="flex min-h-full flex-col overflow-y-auto">
-      {/* ── Marketplace hero ──────────────────────────────────────────────── */}
-      <header className="relative border-b border-white/6 px-6 pb-6 pt-6">
-        <div className="absolute inset-0 overflow-hidden">
-          <div
-            className="absolute -left-20 -top-20 h-[300px] w-[400px] rounded-full opacity-[0.07] blur-[100px]"
-            style={{
-              background:
-                "conic-gradient(from 180deg, #34d399, #6ee7b7, #a7f3d0, #34d399)",
-            }}
-          />
-          <div
-            className="absolute -right-10 -top-10 h-[200px] w-[300px] rounded-full opacity-[0.05] blur-[80px]"
-            style={{
-              background: "radial-gradient(circle, #60a5fa 0%, transparent 70%)",
-            }}
-          />
-        </div>
-        <div className="relative">
-          <div className="flex items-center gap-2 text-white/30">
-            <Microscope size={14} />
-            <span className="text-[11px] font-medium uppercase tracking-wider">
-              Quantum Drug Discovery Marketplace
-            </span>
-          </div>
-          <h1 className="mt-2 text-[28px] font-light tracking-tight text-white/90">
-            Browse &amp; Submit
-          </h1>
-          <p className="mt-1 max-w-lg text-[13px] leading-relaxed text-white/35">
-            Pick a curated target–ligand system or configure your own. One click
-            to deploy across the distributed quantum-accelerated docking mesh.
-          </p>
+    <div className="mx-auto w-full max-w-[1240px] space-y-6 px-4 py-6 sm:px-7">
+      <header className="flex items-start gap-3">
+        <FlaskConical className="mt-1 size-6 text-emerald-300" aria-hidden />
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-white">Submit a drug-discovery run</h1>
+          <p className={HELP}>Enter your own target and settings, or use a preset to start.</p>
         </div>
       </header>
 
-      {/* ── Two-panel layout ──────────────────────────────────────────────── */}
-      <div className="flex flex-1 flex-col gap-0 lg:flex-row">
-        {/* ── Left: Browse panel ─────────────────────────────────────────── */}
-        <div className="flex flex-1 flex-col border-r border-white/5 lg:max-w-[58%]">
-          {/* Filter tags */}
-          <div className="flex items-center gap-2 border-b border-white/5 px-5 py-3">
-            <Tag size={12} className="text-white/25" />
-            <button
-              type="button"
-              onClick={() => setFilterTag(null)}
-              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-all ${
-                filterTag === null
-                  ? "bg-white/12 text-white/80"
-                  : "text-white/35 hover:text-white/60"
-              }`}
-            >
-              All
-            </button>
-            {ALL_TAGS.map((tag) => (
-              <button
-                key={tag}
-                type="button"
-                onClick={() => setFilterTag(tag === filterTag ? null : tag)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-all ${
-                  filterTag === tag
-                    ? "bg-white/12 text-white/80"
-                    : "text-white/35 hover:text-white/60"
-                }`}
-              >
-                {tag}
-              </button>
-            ))}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        <form noValidate onSubmit={onSubmit} className="space-y-5 rounded-xl border border-white/10 bg-white/[0.025] p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-white">Run configuration</h2>
+            <span className="text-xs text-white/55">{preset && !isDirty ? preset.title : "Custom configuration"}</span>
           </div>
 
-          {/* Template grid */}
-          <div className="flex-1 overflow-y-auto p-5">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {filteredTemplates.map((template) => {
-                const meta = TEMPLATE_META[template.id] ?? FALLBACK_META;
-                const Icon = meta.icon;
-                const isActive = activeTemplateId === template.id;
-
-                return (
-                  <button
-                    key={template.id}
-                    type="button"
-                    onClick={() => handleTemplateSelect(template)}
-                    className="group relative text-left"
-                  >
-                    <div
-                      className={`relative flex min-h-full flex-col overflow-hidden rounded-xl border transition-all duration-200 ${
-                        isActive
-                          ? `${meta.borderActive} bg-white/[0.07]`
-                          : "border-white/6 bg-white/[0.025] hover:border-white/12 hover:bg-white/[0.045]"
-                      }`}
-                    >
-                      {/* Coloured preview band */}
-                      <div
-                        className={`relative flex flex-col gap-1 border-b border-white/5 px-4 py-3 ${meta.previewBg}`}
-                      >
-                        <div className={`font-mono text-[10px] leading-relaxed ${meta.previewText}`}>
-                          <span className="opacity-50">TARGET</span>{" "}
-                          <span className="font-semibold">{template.target_pdb_id}</span>
-                        </div>
-                        <div className={`font-mono text-[9px] leading-relaxed ${meta.previewText} opacity-70`}>
-                          {template.target_name}
-                        </div>
-                        {template.initial_ligand_smiles && (
-                          <div
-                            className={`mt-1 truncate font-mono text-[9px] ${meta.previewText} opacity-50`}
-                            title={template.initial_ligand_smiles}
-                          >
-                            {template.initial_ligand_smiles.slice(0, 44)}
-                            {template.initial_ligand_smiles.length > 44 ? "…" : ""}
-                          </div>
-                        )}
-                        {isActive && (
-                          <div
-                            className={`absolute right-3 top-3 flex h-5 items-center rounded-full px-2 text-[9px] font-semibold uppercase tracking-wide ${meta.tagBg} ${meta.tagText}`}
-                          >
-                            Selected
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Info area */}
-                      <div className="flex flex-1 flex-col px-4 pb-4 pt-3">
-                        <div className="flex items-center gap-2.5">
-                          <div
-                            className={`flex h-7 w-7 items-center justify-center rounded-lg ring-1 ${meta.accentBg}`}
-                          >
-                            <Icon size={14} className={meta.accent} />
-                          </div>
-                          <div>
-                            <h3 className="text-[13px] font-semibold text-white/80 group-hover:text-white/95">
-                              {template.title}
-                            </h3>
-                            <p className={`text-[10px] ${meta.accent} opacity-70`}>
-                              {template.indication}
-                            </p>
-                          </div>
-                        </div>
-                        <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-white/30">
-                          {template.description}
-                        </p>
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                          {template.tags.map((tag) => (
-                            <span
-                              key={tag}
-                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${meta.tagBg} ${meta.tagText}`}
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                        <div className="mt-auto pt-3">
-                          {template.highlights.map((h) => (
-                            <div
-                              key={h}
-                              className="flex items-center gap-1.5 text-[10px] text-white/25"
-                            >
-                              <ArrowRight
-                                size={8}
-                                className={`${meta.accent} opacity-40`}
-                              />
-                              <span>{h}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* ── Right: Config panel ─────────────────────────────────────────── */}
-        <div className="flex flex-col border-t border-white/5 lg:flex-1 lg:border-t-0">
-          <div className="flex items-center gap-2 border-b border-white/5 px-5 py-3">
-            <SlidersHorizontal size={12} className="text-white/30" />
-            <span className="text-[11px] font-medium uppercase tracking-wider text-white/35">
-              Pipeline Configuration
-            </span>
-            {activeTemplateId && (
-              <span className="ml-auto rounded-full bg-white/6 px-2 py-0.5 text-[10px] text-white/35">
-                from{" "}
-                <span className="text-white/55">
-                  {getPharmaTemplateById(activeTemplateId)?.title}
-                </span>
-              </span>
-            )}
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-5">
-            <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
-              {/* Mode selector */}
-              <div>
-                <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-white/30">
-                  Pipeline Mode
-                </p>
-                <div className="grid grid-cols-2 gap-3">
-                  {(["optimization", "discovery"] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setValue("mode", m)}
-                      className={[
-                        "flex items-center gap-3 rounded-xl border p-4 text-left transition-all",
-                        mode === m
-                          ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-400"
-                          : "border-white/6 bg-white/[0.025] text-white/40 hover:border-white/12 hover:bg-white/[0.045]",
-                      ].join(" ")}
-                    >
-                      {m === "optimization" ? (
-                        <Dna size={16} />
-                      ) : (
-                        <Search size={16} />
-                      )}
-                      <div>
-                        <p className="text-[13px] font-medium capitalize">
-                          {m}
-                        </p>
-                        <p className="mt-0.5 text-[11px] opacity-60">
-                          {m === "optimization"
-                            ? "Refine a known ligand"
-                            : "Generate novel candidates"}
-                        </p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* PDB ID */}
-              <div>
-                <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-white/30">
-                  Target PDB ID
-                </label>
-                <input
-                  {...register("target_pdb_id")}
-                  onChange={(e) =>
-                    setValue("target_pdb_id", e.target.value.toUpperCase(), {
-                      shouldValidate: true,
-                    })
-                  }
-                  placeholder="e.g. 6LU7"
-                  className="w-full rounded-lg border border-white/6 bg-white/[0.04] px-4 py-2.5 text-sm text-white/80 placeholder:text-white/20 focus:border-emerald-500/50 focus:outline-none transition-colors"
-                />
-                {errors.target_pdb_id && (
-                  <p className="mt-1 text-xs text-red-400">
-                    {errors.target_pdb_id.message}
-                  </p>
-                )}
-              </div>
-
-              {/* Seed SMILES (optimization only) */}
-              {mode === "optimization" && (
-                <div>
-                  <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-white/30">
-                    Seed Ligand SMILES{" "}
-                    <span className="normal-case opacity-50">(optional)</span>
+          <fieldset disabled={isPending || isSubmitting} className="space-y-5">
+            <fieldset>
+              <legend className={LABEL}>Pipeline mode</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(["discovery", "optimization"] as const).map((value) => (
+                  <label key={value} className={`flex cursor-pointer gap-2 rounded-lg border p-3 text-sm ${mode === value ? "border-emerald-400/50 bg-emerald-400/10" : "border-white/10"}`}>
+                    <input type="radio" value={value} {...form.register("mode")} className="mt-1 accent-emerald-400" />
+                    <span>
+                      <span className="block font-medium capitalize text-white/90">{value}</span>
+                      <span className="block text-xs text-white/55">{value === "discovery" ? "Start with a generated pool" : "Start with a seed when provided"}</span>
+                    </span>
                   </label>
-                  <textarea
-                    {...register("initial_ligand_smiles")}
-                    rows={3}
-                    placeholder="CC(C)Cc1ccc(cc1)C(C)C(O)=O"
-                    className="w-full resize-none rounded-lg border border-white/6 bg-white/[0.04] px-4 py-2.5 font-mono text-[12px] text-white/80 placeholder:text-white/20 focus:border-emerald-500/50 focus:outline-none transition-colors"
-                  />
-                  {errors.initial_ligand_smiles && (
-                    <p className="mt-1 text-xs text-red-400">
-                      {errors.initial_ligand_smiles.message}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* Advanced parameters */}
-              <div>
-                <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-white/30">
-                  Advanced Parameters
-                </p>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="mb-1.5 block text-[11px] text-white/25">
-                      Max Iterations
-                    </label>
-                    <input
-                      type="number"
-                      {...register("max_iterations", { valueAsNumber: true })}
-                      min={1}
-                      max={20}
-                      className="w-full rounded-lg border border-white/6 bg-white/[0.04] px-4 py-2.5 text-sm text-white/80 focus:border-emerald-500/50 focus:outline-none transition-colors"
-                    />
-                    {errors.max_iterations && (
-                      <p className="mt-1 text-xs text-red-400">
-                        {errors.max_iterations.message}
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-[11px] text-white/25">
-                      Candidate Count
-                    </label>
-                    <input
-                      type="number"
-                      {...register("candidate_count", { valueAsNumber: true })}
-                      min={10}
-                      max={500}
-                      className="w-full rounded-lg border border-white/6 bg-white/[0.04] px-4 py-2.5 text-sm text-white/80 focus:border-emerald-500/50 focus:outline-none transition-colors"
-                    />
-                    {errors.candidate_count && (
-                      <p className="mt-1 text-xs text-red-400">
-                        {errors.candidate_count.message}
-                      </p>
-                    )}
-                  </div>
-                </div>
+                ))}
               </div>
+            </fieldset>
 
-              {/* Submit */}
-              <Button
-                type="submit"
-                disabled={isPending}
-                className="mt-2 w-full bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50"
-              >
-                {isPending ? (
-                  <>
-                    <Loader2 size={15} className="mr-2 animate-spin" />
-                    Submitting…
-                  </>
-                ) : (
-                  <>
-                    <FlaskConical size={15} className="mr-2" />
-                    Submit Pipeline
-                  </>
-                )}
-              </Button>
-            </form>
-          </div>
-        </div>
+            <div>
+              <label htmlFor="pharma-target" className={LABEL}>Target PDB ID</label>
+              <input id="pharma-target" {...form.register("target_pdb_id")} placeholder="1IEP" autoCapitalize="characters" spellCheck={false} aria-invalid={Boolean(errors.target_pdb_id)} aria-describedby="pharma-target-help" className={`${INPUT} font-mono`} />
+              <div id="pharma-target-help" className={HELP} aria-live="polite">
+                {errors.target_pdb_id?.message && <p className={ERROR}>{errors.target_pdb_id.message}</p>}
+                {reference.data ? (
+                  <a className="inline-flex items-baseline gap-1.5 text-sky-300 hover:underline" href={pdbEntryUrl(id)} target="_blank" rel="noreferrer">
+                    {reference.data.title ?? `RCSB entry ${id}`} <ExternalLink className="size-3 shrink-0" aria-hidden />
+                  </a>
+                ) : reference.data === null ? (
+                  <p className={ERROR}>No matching entry was found in the RCSB PDB.</p>
+                ) : validId && reference.isFetching ? "Checking the RCSB Protein Data Bank…" : validId && reference.isError ? (
+                  <a className="text-sky-300 hover:underline" href={pdbEntryUrl(id)} target="_blank" rel="noreferrer">Metadata is temporarily unavailable. View the RCSB entry.</a>
+                ) : "Enter the four-character ID of the structure you want to study."}
+              </div>
+            </div>
+
+            {mode === "optimization" && (
+              <div>
+                <label htmlFor="pharma-seed" className={LABEL}>Seed ligand SMILES <span className="font-normal text-white/55">(optional)</span></label>
+                <textarea id="pharma-seed" rows={3} {...form.register("initial_ligand_smiles")} aria-invalid={Boolean(errors.initial_ligand_smiles)} aria-describedby="pharma-seed-help" spellCheck={false} className={`${INPUT} font-mono`} />
+                <p id="pharma-seed-help" className={errors.initial_ligand_smiles ? ERROR : HELP}>{errors.initial_ligand_smiles?.message ?? "Leave this blank to start from a generated pool."}</p>
+              </div>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="pharma-iterations" className={LABEL}>Maximum iterations</label>
+                <input id="pharma-iterations" type="number" min={1} max={20} step={1} {...form.register("max_iterations", { valueAsNumber: true })} aria-invalid={Boolean(errors.max_iterations)} aria-describedby="pharma-iterations-help" className={INPUT} />
+                <p id="pharma-iterations-help" className={errors.max_iterations ? ERROR : HELP}>{errors.max_iterations?.message ?? "1–20 passes. The run may finish earlier."}</p>
+              </div>
+              <div>
+                <label htmlFor="pharma-candidates" className={LABEL}>Candidate pool size</label>
+                <input id="pharma-candidates" type="number" min={10} max={500} step={1} {...form.register("candidate_count", { valueAsNumber: true })} aria-invalid={Boolean(errors.candidate_count)} aria-describedby="pharma-candidates-help" className={INPUT} />
+                <p id="pharma-candidates-help" className={errors.candidate_count ? ERROR : HELP}>{errors.candidate_count?.message ?? "10–500 proposals when the pipeline generates a pool."}</p>
+              </div>
+            </div>
+          </fieldset>
+
+          {errors.root?.server && <p role="alert" className={ERROR}>{errors.root.server.message}</p>}
+          <Button type="submit" disabled={isPending || isSubmitting || (validId && reference.isFetching)} className="w-full bg-emerald-600 text-white hover:bg-emerald-500 sm:w-auto">
+            {isPending || isSubmitting ? <><Loader2 className="size-4 animate-spin" /> Submitting…</> : <>Start run <ArrowRight className="size-4" /></>}
+          </Button>
+        </form>
+
+        <aside className="space-y-2 rounded-xl border border-white/10 bg-white/[0.025] p-4 sm:p-5">
+          <h2 className="text-base font-semibold text-white">Optional presets</h2>
+          <button type="button" disabled={isPending || isSubmitting} onClick={() => choosePreset(null)} className="mb-2 text-sm text-sky-300 hover:underline disabled:opacity-50">Clear form and start from scratch</button>
+          {PHARMA_TEMPLATES.map((item) => (
+            <button key={item.id} type="button" disabled={isPending || isSubmitting} onClick={() => choosePreset(item)} aria-pressed={preset?.id === item.id && !isDirty} className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-left text-sm text-white/80 hover:bg-white/[0.06] aria-pressed:border-emerald-400/50 aria-pressed:bg-emerald-400/10">
+              <span>{item.title}</span>
+              <span className="font-mono text-xs text-white/50">{item.target_pdb_id}</span>
+            </button>
+          ))}
+        </aside>
       </div>
     </div>
   );

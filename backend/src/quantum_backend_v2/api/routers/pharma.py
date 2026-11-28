@@ -17,8 +17,10 @@ from quantum_backend_v2.application.pharma_jobs import PharmaJobService
 from quantum_backend_v2.persistence.mongodb import PharmaJobDocument
 from quantum_backend_v2.pharma.config import PharmaMode, PharmaWorkflowConfig
 from quantum_backend_v2.pharma.live_state import (
+    CandidatePreview,
     LiveJobState,
     ScorePoint,
+    WorkProgress,
     clear_live,
     get_live,
     init_live,
@@ -96,26 +98,36 @@ def _make_live_callback(job_id: str, start_time: float) -> Callable[..., None]:
         admet_pass: bool = False,
         iteration: int | None = None,
         peer_tasks: list[dict[str, Any]] | None = None,
+        candidate: CandidatePreview | None = None,
+        work: WorkProgress | None = None,
     ) -> None:
         live = get_live(job_id)
         if live is None:
             return
         kwargs: dict[str, Any] = {"elapsed_seconds": time.monotonic() - start_time}
-        if stage is not None:
+        if stage is not None and stage != live.current_stage:
             kwargs["current_stage"] = stage
+            kwargs["stage_started_at"] = time.time()
+            kwargs["work"] = None
         if iteration is not None:
             kwargs["iteration_count"] = iteration
+            if iteration != live.iteration_count:
+                kwargs["peer_tasks"] = []
         if peer_tasks is not None:
             kwargs["peer_tasks"] = peer_tasks
-        if smiles is not None:
-            kwargs["best_smiles"] = smiles
-        if score is not None and (live.best_score is None or score < live.best_score):
-            kwargs["best_score"] = score
+        if candidate is not None:
+            kwargs["candidate"] = candidate
+        if work is not None:
+            kwargs["work"] = work
+        if score is not None:
+            if live.best_score is None or score < live.best_score:
+                kwargs["best_score"] = score
+                kwargs["best_smiles"] = smiles
             kwargs["score_history"] = [
                 p.model_dump() for p in live.score_history
             ] + [
                 ScorePoint(
-                    iteration=live.iteration_count,
+                    iteration=iteration if iteration is not None else live.iteration_count,
                     score=score,
                     ts=datetime.now(timezone.utc).isoformat(),
                 ).model_dump()

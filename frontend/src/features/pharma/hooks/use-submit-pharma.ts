@@ -13,8 +13,14 @@ export function useSubmitPharma() {
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
-        const text = await res.text().catch(() => res.statusText);
-        throw new Error(text || "Pharma submission failed");
+        const body = await res.json().catch(() => null);
+        const detail: unknown = body?.detail;
+        if (typeof detail === "string") throw new Error(detail);
+        if (Array.isArray(detail)) {
+          const messages = detail.flatMap((item) => typeof item?.msg === "string" ? [item.msg] : []);
+          if (messages.length) throw new Error(messages.join(". "));
+        }
+        throw new Error(`Could not submit the run (HTTP ${res.status}).`);
       }
       return res.json() as Promise<PharmaSubmitResponse>;
     },

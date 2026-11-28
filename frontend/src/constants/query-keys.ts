@@ -69,6 +69,7 @@ export const QUERY_KEYS = {
   pharma: {
     all: () => ["pharma"] as const,
     list: () => ["pharma", "list"] as const,
+    structure: (id: string) => ["pharma", "structure", id] as const,
     job: (id: string) => ["pharma", "job", id] as const,
     live: (id: string) => ["pharma", "live", id] as const,
   },

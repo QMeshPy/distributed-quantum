@@ -7,7 +7,9 @@ import { Ban, Check, ChevronDown, Loader2 } from "lucide-react";
 import { usePharmaJobLive } from "../hooks/use-pharma-job-live";
 import { LigandViewer } from "./ligand-viewer";
 import { CandidateDossier } from "./candidate-dossier";
+import { PharmaReferences } from "./pharma-references";
 import { PharmaPeersDrawer, PharmaPeerTaskProgress } from "./pharma-peers-drawer";
+import { PharmaStageInspector } from "./pharma-stage-inspector";
 import { ChemicalSpacePlot, ConvergencePlot, Figure } from "./science-figures";
 import { LOG_META, STAGE_ICONS, STAGE_ORDER } from "../lib/pharma-stage-config";
 import { fragmentSmilesByEnergy, parseScienceLog } from "../lib/pharma-science";
@@ -29,6 +31,12 @@ const STATUS_STYLE: Record<string, string> = {
 const QUANTUM_LEVELS = new Set<PipelineLogLevel>(["vqe"]);
 const PIPELINE = STAGE_ORDER.filter((s) => s !== "completed");
 
+const CANDIDATE_SOURCE: Record<string, string> = {
+  seed: "Submitted seed",
+  pool: "Selected from the candidate pool",
+  revision: "Revision selected for evaluation",
+};
+
 const STAGE_METHOD: Record<string, string> = {
   init: "load target",
   filtering: "Ro5 seed check",
@@ -44,6 +52,7 @@ interface Props {
   job: PharmaJob;
   onCancel: () => void;
   isCancelling: boolean;
+  statusRefreshFailed?: boolean;
 }
 
 // Backend timestamps are UTC but may lack a zone suffix; without one JS parses them as local time.
@@ -62,7 +71,10 @@ function formatDuration(totalSec: number): string {
 }
 
 function lastStage(lines: PipelineLogEntry[]): string | null {
-  for (let i = lines.length - 1; i >= 0; i--) if (lines[i].stage) return lines[i].stage;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const stage = lines[i].stage;
+    if (stage && PIPELINE.includes(stage)) return stage;
+  }
   return null;
 }
 
@@ -79,19 +91,28 @@ function Readout({ label, value, unit, sub, tone = "text-white" }: { label: Reac
   );
 }
 
-function PipelineTrace({ stage, done, iter, maxIter, children }: { stage: string | null; done: boolean; iter: number; maxIter: number; children?: ReactNode }) {
+function PipelineTrace({ stage, selected, onSelect, done, active, iter, maxIter, children }: {
+  stage: string | null; selected: string; onSelect: (stage: string) => void;
+  done: boolean; active: boolean; iter: number; maxIter: number; children?: ReactNode;
+}) {
   const current = stage ? PIPELINE.indexOf(stage) : -1;
   return (
     <div className="border border-white/[0.07] bg-white/[0.015]">
       <ol className="grid grid-cols-4 sm:grid-cols-8" aria-label="Pipeline stages">
         {PIPELINE.map((key, i) => {
-          const state = done || i < current ? "done" : i === current ? "active" : "todo";
+          const state = done || i < current ? "done" : i === current && active ? "active" : "todo";
           return (
             <li
               key={key}
               aria-current={state === "active" ? "step" : undefined}
-              className={`relative border-b border-r border-white/[0.05] px-3 py-2 sm:border-b-0 ${state === "active" ? "bg-sky-400/[0.06]" : ""}`}
+              className={`relative min-w-0 border-b border-r border-white/[0.05] sm:border-b-0 ${state === "active" ? "bg-sky-400/[0.06]" : ""}`}
             >
+              <button
+                type="button"
+                onClick={() => onSelect(key)}
+                aria-pressed={selected === key}
+                className="block w-full px-3 py-2 text-left hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-400 aria-pressed:bg-white/[0.08]"
+              >
               <div className="flex items-center gap-1.5 font-mono text-[10px]">
                 <span className={state === "done" ? "text-emerald-300" : state === "active" ? "text-sky-300" : "text-white/25"}>
                   {state === "done" ? <Check size={10} aria-hidden /> : state === "active" ? <Loader2 size={10} className="animate-spin" aria-hidden /> : `S${i}`}
@@ -99,6 +120,7 @@ function PipelineTrace({ stage, done, iter, maxIter, children }: { stage: string
                 <span className={state === "todo" ? "text-white/30" : "text-white/80"}>{STAGE_ICONS[key]?.label ?? key}</span>
               </div>
               <p className="mt-0.5 truncate text-[9.5px] text-white/30">{STAGE_METHOD[key]}</p>
+              </button>
               {state === "active" && <span className="absolute inset-x-0 bottom-0 h-px bg-sky-300/70" aria-hidden />}
             </li>
           );
@@ -110,8 +132,8 @@ function PipelineTrace({ stage, done, iter, maxIter, children }: { stage: string
           <div className="flex flex-1 gap-0.5">
             {Array.from({ length: maxIter }, (_, i) => {
               const finished = done ? i < iter : i < iter - 1;
-              const active = !done && i === iter - 1;
-              return <span key={i} className={`h-1.5 flex-1 ${finished ? "bg-emerald-400/60" : active ? "animate-pulse bg-sky-400/70" : "bg-white/[0.07]"}`} />;
+              const currentIteration = active && i === iter - 1;
+              return <span key={i} className={`h-1.5 flex-1 ${finished ? "bg-emerald-400/60" : currentIteration ? "animate-pulse bg-sky-400/70" : "bg-white/[0.07]"}`} />;
             })}
           </div>
           <span className="font-mono text-[10px] tabular-nums text-white/45">{iter}/{maxIter}</span>
@@ -135,71 +157,65 @@ function LogRow({ entry }: { entry: PipelineLogEntry }) {
   );
 }
 
-export function PharmaLiveCanvas({ job, onCancel, isCancelling }: Props) {
+export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFailed }: Props) {
   const { job_id: jobId, target_pdb_id: targetPdbId, mode, status } = job;
   const isRunning = status === "queued" || status === "running";
   const isCompleted = status === "completed";
-  const { data: liveData } = usePharmaJobLive(jobId, isRunning);
+  const { data: liveSnapshot, dataUpdatedAt, isError: liveRefreshFailed } = usePharmaJobLive(jobId, isRunning);
+  const liveData = isRunning ? liveSnapshot : undefined;
 
   const allLogLines = useMemo(() => job.log_lines ?? [], [job.log_lines]);
   const science = useMemo(() => parseScienceLog(allLogLines), [allLogLines]);
   const fragmentNames = useMemo(() => fragmentSmilesByEnergy(science.vqe), [science.vqe]);
   const candidates = job.result?.candidates ?? [];
   const [selected, setSelected] = useState(0);
+  const [selectedStage, setSelectedStage] = useState<string | null>(null);
   const candidate = candidates[Math.min(selected, candidates.length - 1)];
 
   const molecules = science.molecules;
   const bestMol = molecules.reduce<(typeof molecules)[number] | null>((b, m) => (!b || m.dg < b.dg ? m : b), null);
   const stage = liveData?.current_stage ?? lastStage(allLogLines);
-  const iter = liveData?.iteration_count ?? molecules.at(-1)?.iteration ?? 0;
+  const currentStage = status === "running" ? stage ?? "init" : status;
+  const inspectedStage = selectedStage ?? currentStage;
+  const iter = Math.max(liveData?.iteration_count ?? 0, science.iteration, job.result?.iterations_used ?? 0);
   const maxIter = science.maxIterations;
   const bestDg = isCompleted ? (candidates[0]?.vqc_score.binding_affinity_kcal ?? bestMol?.dg ?? null) : (liveData?.best_score ?? bestMol?.dg ?? null);
   const bestSmiles = isCompleted ? (candidates[0]?.smiles ?? bestMol?.smiles) : (liveData?.best_smiles ?? bestMol?.smiles);
+  const workingSmiles = liveData?.candidate?.smiles ?? science.workingCandidate?.smiles;
+  const showWorking = isRunning && Boolean(workingSmiles);
+  const displayedSmiles = showWorking ? workingSmiles : bestSmiles;
+  const workingLabel = CANDIDATE_SOURCE[liveData?.candidate?.source ?? ""];
   const passes = molecules.filter((m) => m.admet?.pass).length;
   const peers = new Set(science.vqe.map((v) => v.peer));
+  const currentPeerTasks = liveData?.peer_tasks ?? [];
+  for (const task of currentPeerTasks) {
+    if (task.peer && (task.state === "running" || task.state === "done")) peers.add(task.peer);
+  }
   const bioLogLines = allLogLines.filter((l) => !QUANTUM_LEVELS.has(l.level));
   const [logOpen, setLogOpen] = useState(isRunning);
   const [quantumLog, setQuantumLog] = useState(true);
   const shownLog = quantumLog ? allLogLines : bioLogLines;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- NGL ships no types
-  const stageRef = useRef<any>(null);
-  const prevSmilesRef = useRef<string | null>(null);
   const logScrollRef = useRef<HTMLDivElement>(null);
 
-  const [elapsedSec, setElapsedSec] = useState(0);
+  const [now, setNow] = useState(0);
   useEffect(() => {
     if (!isRunning) return;
-    const start = parseUtc(job.submitted_at);
-    const tick = () => setElapsedSec(Math.floor((Date.now() - start) / 1000));
+    const tick = () => setNow(Date.now());
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [isRunning, job.submitted_at]);
-
-  // NGL: put the current best ligand into the protein scene
-  useEffect(() => {
-    const ngl = stageRef.current;
-    if (!ngl || !bestSmiles || bestSmiles === prevSmilesRef.current) return;
-    prevSmilesRef.current = bestSmiles;
-    ngl.compList.filter((c: { name: string }) => c.name === "live-ligand").forEach((c: unknown) => ngl.removeComponent(c));
-    ngl
-      .loadFile(`smiles://${bestSmiles}`, { name: "live-ligand" })
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .then((comp: any) => {
-        if (!comp) return;
-        comp.addRepresentation("ball+stick", { colorScheme: "element", quality: "high" });
-        comp.autoView(400);
-      })
-      .catch(() => {});
-  }, [bestSmiles]);
+  }, [isRunning]);
 
   useEffect(() => {
     const el = logScrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [shownLog.length, logOpen]);
 
-  const runtime = isCompleted && job.result ? job.result.total_runtime_seconds : elapsedSec;
+  const runtime = job.result?.total_runtime_seconds ?? (isRunning ? (now - parseUtc(job.submitted_at)) / 1000 : 0);
+  const stageSeconds = liveData?.stage_started_at && dataUpdatedAt
+    ? formatDuration(liveData.server_time - liveData.stage_started_at + Math.max(0, now - dataUpdatedAt) / 1000)
+    : null;
   const lead = candidates[0];
   const qubits = [...new Set(lead?.descriptors.map((d) => d.qubit_count) ?? [])].join("/");
 
@@ -247,57 +263,68 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling }: Props) {
           </div>
         )}
 
-        <PipelineTrace stage={stage} done={isCompleted} iter={iter} maxIter={maxIter}>
+        <PipelineTrace
+          stage={currentStage === "queued" ? null : stage ?? currentStage} selected={inspectedStage}
+          onSelect={(key) => setSelectedStage(selectedStage === key || key === currentStage ? null : key)}
+          done={isCompleted} active={isRunning} iter={iter} maxIter={maxIter}
+        >
           {isRunning && liveData?.current_stage === "vqe_computing" && (
             <PharmaPeerTaskProgress tasks={liveData.peer_tasks} />
           )}
         </PipelineTrace>
+        <PharmaStageInspector
+          stage={inspectedStage} current={currentStage} isRunning={isRunning} live={liveData}
+          lines={allLogLines} status={status} lastUpdate={dataUpdatedAt}
+          delayed={Boolean(statusRefreshFailed || liveRefreshFailed)} stageSeconds={stageSeconds}
+          onReturn={() => setSelectedStage(null)}
+        />
 
         <div className="grid grid-cols-2 border border-white/[0.07] bg-white/[0.015] sm:grid-cols-3 lg:grid-cols-6">
-          <Readout label={<>min ΔG<sub>bind</sub></>} value={bestDg != null ? bestDg.toFixed(2) : "—"} unit={bestDg != null ? "kcal/mol" : undefined} sub="VQC · lower binds tighter" tone="text-emerald-300" />
-          <Readout label="Ligands scored" value={molecules.length ? String(molecules.length) : "—"} sub={`${passes} pass ADMET`} />
-          <Readout label="Iterations" value={iter > 0 ? String(iter) : "—"} unit={maxIter ? `/ ${maxIter}` : undefined} sub={science.hops.length ? `${science.hops.length} scaffold hop${science.hops.length === 1 ? "" : "s"}` : "no hops"} />
-          <Readout label="VQE solves" value={science.vqe.length ? String(science.vqe.length) : "—"} sub={qubits ? `${qubits} qubits / fragment` : undefined} />
-          <Readout label="Mesh peers" value={peers.size ? String(peers.size) : "—"} sub={job.result ? `${Math.round(job.result.cache_hit_rate * 100)}% VQE cache hits` : undefined} />
+          <Readout label={<>min ΔG<sub>bind</sub></>} value={bestDg != null ? bestDg.toFixed(2) : "—"} unit={bestDg != null ? "kcal/mol" : undefined} sub={bestDg == null ? "Appears after scoring" : "Predicted affinity"} tone="text-emerald-300" />
+          <Readout label="Ligands scored" value={String(Math.max(molecules.length, liveData?.score_history.length ?? 0))} sub={`${Math.max(passes, liveData?.admet_passes ?? 0)} pass ADMET`} />
+          <Readout label="Iterations" value={String(iter)} unit={maxIter ? `/ ${maxIter}` : undefined} sub={science.hops.length ? `${science.hops.length} scaffold hop${science.hops.length === 1 ? "" : "s"}` : undefined} />
+          <Readout label="VQE results" value={String(science.vqe.length)} sub={qubits ? `${qubits} qubits / fragment` : "From the run log"} />
+          <Readout label="Peers used" value={String(peers.size)} sub={job.result ? `${Math.round(job.result.cache_hit_rate * 100)}% VQE cache hits` : undefined} />
           <Readout label={isCompleted ? "Wall time" : "Elapsed"} value={runtime > 0 ? formatDuration(runtime) : "—"} sub={!isCompleted && stage ? (STAGE_ICONS[stage]?.label ?? stage) : undefined} />
         </div>
 
-        <p className="pt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-white/35">Figure 1 · Target and optimisation trajectory</p>
         <div className="grid gap-3 lg:grid-cols-12">
           <Figure
             panel="a"
             title={`Receptor ${targetPdbId.toUpperCase()}`}
             aside="RCSB · NGL"
             className="lg:col-span-7"
-            caption="Crystal structure from RCSB. The best ligand so far is drawn in ball-and-stick with element colours."
+            caption="The deposited RCSB structure, with any ligands in the deposit shown in ball-and-stick."
           >
-            <ProteinViewer pdbId={targetPdbId} height={420} onStageReady={(s) => { stageRef.current = s; }} />
+            <ProteinViewer pdbId={targetPdbId} height={380} />
           </Figure>
+          <div className="grid content-start gap-3 lg:col-span-5">
           <Figure
             panel="b"
-            title={isCompleted ? "Lead compound" : "Current best ligand"}
-            aside={bestDg != null ? `ΔG ${bestDg.toFixed(2)} kcal/mol` : undefined}
-            className="lg:col-span-5"
-            caption={bestSmiles ? <span className="break-all font-mono">{bestSmiles}</span> : undefined}
+            title={showWorking || !displayedSmiles ? "Working structure" : isCompleted ? "Lead compound" : "Best scored structure"}
+            aside={showWorking ? workingLabel : bestDg != null ? `ΔG ${bestDg.toFixed(2)} kcal/mol` : undefined}
+            caption={displayedSmiles ? <span className="break-all font-mono">{displayedSmiles}</span> : undefined}
           >
-            <div className="flex h-full min-h-[300px] items-center justify-center bg-black/30 p-4">
-              {bestSmiles ? (
-                <LigandViewer smiles={bestSmiles} width={380} height={300} />
+            <div className="flex items-center justify-center bg-black/30 p-4">
+              {displayedSmiles ? (
+                <LigandViewer smiles={displayedSmiles} width={340} height={210} />
               ) : (
-                <p className="text-[11px] text-white/30">{isRunning ? "Waiting for the first scored ligand…" : "No ligand"}</p>
+                <p className="text-sm text-white/65">{isRunning ? "A molecular drawing will appear when the pipeline selects the first structure for evaluation." : "The run did not record a scored structure."}</p>
               )}
             </div>
           </Figure>
-          <Figure
+          <PharmaReferences target={targetPdbId} />
+          </div>
+          {(molecules.length > 0 || (liveData?.score_history.length ?? 0) > 0) && <Figure
             panel="c"
             title="Binding free-energy convergence"
-            aside="ΔG ± 95% CI"
+            aside={molecules.length ? "ΔG ± 95% CI" : "ΔG"}
             className="lg:col-span-6"
-            caption="Predicted ΔG for each ligand in the order it was scored. Error bars are the VQC 95% confidence interval. The dashed step is the running minimum."
+            caption={molecules.length ? "Predicted ΔG in scoring order. Error bars show the VQC 95% confidence interval. The dashed step is the running minimum." : "Predicted ΔG in scoring order. Confidence intervals appear with the detailed score log."}
           >
             <ConvergencePlot molecules={molecules} fallback={liveData?.score_history ?? []} />
-          </Figure>
-          <Figure
+          </Figure>}
+          {molecules.some((m) => m.admet) && <Figure
             panel="d"
             title="Chemical space"
             aside="MW × cLogP"
@@ -305,7 +332,7 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling }: Props) {
             caption="Each scored ligand by molecular weight and cLogP. The shaded box is Lipinski space (MW ≤ 500, cLogP ≤ 5). Dots passed ADMET and crosses failed. The dashed path follows the scoring order."
           >
             <ChemicalSpacePlot molecules={molecules} />
-          </Figure>
+          </Figure>}
         </div>
 
         {molecules.length > 0 && (
@@ -388,7 +415,7 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling }: Props) {
               {job.result.iterations_used} of {maxIter || job.result.iterations_used} iteration{job.result.iterations_used === 1 ? "" : "s"}. Each ligand was cut into BRICS
               fragments, and VQE found each fragment&apos;s ground state in a {qubits}-qubit active space ({lead.descriptors[0]?.gate_count.toLocaleString()} gates,{" "}
               {lead.descriptors[0]?.vqe_iterations} optimiser steps). {science.vqe.length} VQE solves ran on {peers.size} mesh peer{peers.size === 1 ? "" : "s"}, and each
-              energy was checked against exact diagonalisation of the same active space. Fragment placement on the binding-site grid was solved as a QUBO with DC-QAOA
+              energy was checked against exact diagonalisation of the same active space. Fragment placement on a simulated grid was solved as a QUBO with DC-QAOA
               (p = {lead.docking_pose.qaoa_params_beta.length}, α = {lead.docking_pose.dc_qaoa_alpha}), taking the most probable bitstring. A variational quantum
               classifier predicted binding affinity with a 95% confidence interval. Ligands had to pass Lipinski&apos;s rule of five, TPSA ≤ 140 Å², SA ≤ 4 and QED ≥ 0.4.
               Ligands that failed went to the scaffold hopper ({science.hops.length} hop{science.hops.length === 1 ? "" : "s"}). Wall time was{" "}

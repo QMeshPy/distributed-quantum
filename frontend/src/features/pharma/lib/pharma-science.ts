@@ -57,6 +57,7 @@ const RE_SCORE = /Binding affinity: ([-\d.]+) kcal\/mol\s+confidence \[([-\d.]+)
 const RE_ADMET = /ADMET (PASS|FAIL) — MW=([\d.]+)\s+LogP=([-\d.]+)\s+QED=([\d.]+)\s+SA=([\d.]+)/;
 const RE_VQE = /^\s*(\S+): E=([-\d.]+) Ha \(exact ([-\d.]+|n\/a)\), gap=([\d.]+) eV, (\d+) qubits, computed on (\S+)/;
 const RE_HOP = /Hop → (\S+)\s+reason: (.+)$/;
+const RE_WORKING = /^Stage 3 — fragment decomposition: (\S+)$/;
 
 /** Rebuilds the per-iteration science record from the orchestrator's log lines (formats in pharma/orchestrator.py). */
 export function parseScienceLog(lines: PipelineLogEntry[]) {
@@ -65,12 +66,16 @@ export function parseScienceLog(lines: PipelineLogEntry[]) {
   const molecules: EvaluatedMolecule[] = [];
   const vqe: VqeFragmentRun[] = [];
   const hops: ScaffoldHop[] = [];
+  let workingCandidate: { iteration: number; smiles: string } | null = null;
 
   for (const { message } of lines) {
     let m: RegExpMatchArray | null;
     if ((m = message.match(RE_ITER))) {
       iteration = parseInt(m[1], 10);
       maxIterations = parseInt(m[2], 10);
+      workingCandidate = null;
+    } else if ((m = message.match(RE_WORKING)) && m[1] !== "n/a") {
+      workingCandidate = { iteration, smiles: m[1] };
     } else if ((m = message.match(RE_SCORE))) {
       molecules.push({ iteration, smiles: m[4], dg: +m[1], ciLo: +m[2], ciHi: +m[3] });
     } else if ((m = message.match(RE_ADMET))) {
@@ -90,7 +95,7 @@ export function parseScienceLog(lines: PipelineLogEntry[]) {
       hops.push({ iteration, to: m[1], reason: m[2].trim() });
     }
   }
-  return { molecules, vqe, hops, maxIterations };
+  return { molecules, vqe, hops, iteration, maxIterations, workingCandidate };
 }
 
 /** Fragment SMILES keyed by ground-state energy (6 dp), the only field shared by descriptors and log lines. */
