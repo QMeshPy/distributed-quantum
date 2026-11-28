@@ -12,9 +12,14 @@ x-worker: &worker
     - /bin/sh
     - -ec
     - |
-      coordinator_id="$$(python -c 'import json, urllib.request; print(json.load(urllib.request.urlopen("http://backend:8080/api/v1/bootstrap/libp2p/runtime", timeout=10))["host_peer_id"])')"
-      exec python scripts/run_remote_worker.py \
-        --coordinator "/dns4/backend/tcp/4011/p2p/$$coordinator_id" \
+      coordinator_addr="$$(python -c '
+      import json, socket, urllib.request
+      with urllib.request.urlopen("http://backend:8080/api/v1/bootstrap/libp2p/runtime", timeout=10) as response:
+          peer_id = json.load(response)["host_peer_id"]
+      host = socket.gethostbyname("backend")
+      print(f"/ip4/{host}/tcp/4011/p2p/{peer_id}")')"
+      exec python /workspace/backend/scripts/run_remote_worker.py \
+        --coordinator "$$coordinator_addr" \
         --label "$$WORKER_LABEL"
   healthcheck:
     test: ["CMD", "lsof", "-nP", "-a", "-iTCP:4011", "-sTCP:ESTABLISHED"]
