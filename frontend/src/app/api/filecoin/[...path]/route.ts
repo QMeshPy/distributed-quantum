@@ -1,7 +1,7 @@
 import { agentBackendFetch } from "@/features/agentkit/server/backend-fetch";
 import { proxyFilecoin } from "@/features/filecoin/server/proxy";
 
-export const maxDuration = 600;
+export const maxDuration = 300;
 async function handle(
   request: Request,
   context: { params: Promise<{ path: string[] }> },
