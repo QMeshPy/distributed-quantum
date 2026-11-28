@@ -1,0 +1,45 @@
+x-worker: &worker
+  image: ${QB2_WORKER_IMAGE:-distributed-quantum-backend}
+  init: true
+  restart: unless-stopped
+  depends_on:
+    backend:
+      condition: service_healthy
+      restart: true
+  networks:
+    - backend_network
+  command:
+    - /bin/sh
+    - -ec
+    - |
+      coordinator_id="$$(python -c 'import json, urllib.request; print(json.load(urllib.request.urlopen("http://backend:8080/api/v1/bootstrap/libp2p/runtime", timeout=10))["host_peer_id"])')"
+      exec python scripts/run_remote_worker.py \
+        --coordinator "/dns4/backend/tcp/4011/p2p/$$coordinator_id" \
+        --label "$$WORKER_LABEL"
+  healthcheck:
+    test: ["CMD", "lsof", "-nP", "-a", "-iTCP:4011", "-sTCP:ESTABLISHED"]
+    interval: 10s
+    timeout: 3s
+    start_period: 30s
+    retries: 5
+
+services:
+  backend:
+    environment:
+      QB2_LIBP2P_DEV_SERVICE_PEER_COUNT: "0"
+  mesh-worker-1:
+    <<: *worker
+    environment:
+      WORKER_LABEL: qb2-production-peer-worker-1
+    volumes:
+      - mesh_worker_1_state:/root/.qb2-worker
+  mesh-worker-2:
+    <<: *worker
+    environment:
+      WORKER_LABEL: qb2-production-peer-worker-2
+    volumes:
+      - mesh_worker_2_state:/root/.qb2-worker
+
+volumes:
+  mesh_worker_1_state:
+  mesh_worker_2_state:

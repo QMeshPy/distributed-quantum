@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import trio
+from libp2p.network.stream.exceptions import StreamClosed, StreamReset
 from libp2p.peer.id import ID
 from libp2p.peer.peerinfo import info_from_p2p_addr
 from libp2p.peer.peerstore import create_signed_peer_record
@@ -222,7 +223,10 @@ class LibP2pNetworkThread:
                                 nursery.start_soon(self._reconnect_bootstrap_loop, host)
                             nursery.start_soon(self._watch_stop, nursery)
         except Exception:
-            logger.exception("libp2p network thread encountered an unhandled exception")
+            logger.exception(
+                "libp2p network thread encountered an unhandled exception (peer=%s)",
+                settings.peer_id,
+            )
         finally:
             self._ready_event.clear()
             self._trio_token = None
@@ -296,23 +300,23 @@ class LibP2pNetworkThread:
     ) -> None:
         host = self._runtime.host
         settings = self._settings
-        advertisement = PeerAdvertisement(
-            peer_id=str(host.get_id()),
-            label=settings.peer_id,
-            trust_tier="platform_managed",
-            network_addresses=resolve_advertised_network_addresses(host, settings),
-            supported_protocols=(f"/qb2/{settings.rendezvous_namespace}/peer-exchange/1.0.0",),
-            service_summaries=tuple(
-                ServiceAdvertisementSummary(
-                    service_id=service_id,
-                    version="1.0.0",
-                    quantum_capability=service_id,
-                    benchmark_mode="quantum_vs_classical",
-                )
-                for service_id in self._service_ids
-            ),
-        )
         try:
+            advertisement = PeerAdvertisement(
+                peer_id=str(host.get_id()),
+                label=settings.peer_id,
+                trust_tier="platform_managed",
+                network_addresses=resolve_advertised_network_addresses(host, settings),
+                supported_protocols=(f"/qb2/{settings.rendezvous_namespace}/peer-exchange/1.0.0",),
+                service_summaries=tuple(
+                    ServiceAdvertisementSummary(
+                        service_id=service_id,
+                        version="1.0.0",
+                        quantum_capability=service_id,
+                        benchmark_mode="quantum_vs_classical",
+                    )
+                    for service_id in self._service_ids
+                ),
+            )
             await pubsub.publish(  # type: ignore[attr-defined]
                 settings.advertisement_topic,
                 advertisement.model_dump_json().encode("utf-8"),
@@ -402,6 +406,9 @@ class LibP2pNetworkThread:
                 await _write_chunked(stream, response)
                 with suppress(Exception):
                     await stream.close_write()
+            except (StreamClosed, StreamReset):
+                # A caller can time out and reset its stream while the worker still computes.
+                logger.debug("RPC stream closed by the caller (peer=%s)", self._settings.peer_id)
             except Exception:
                 with suppress(Exception):
                     await stream.reset()

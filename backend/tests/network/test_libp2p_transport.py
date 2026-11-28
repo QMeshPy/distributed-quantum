@@ -5,10 +5,46 @@ from __future__ import annotations
 import json
 import time
 from queue import Empty, SimpleQueue
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+import trio
+from libp2p.network.stream.exceptions import StreamClosed, StreamReset
 
 from quantum_backend_v2.config import Libp2pSettings
 from quantum_backend_v2.discovery.service import LibP2pNetworkThread
 from quantum_backend_v2.libp2p import create_real_libp2p_runtime
+
+
+@pytest.mark.parametrize("stream_error", [StreamClosed, StreamReset])
+def test_caller_disconnect_while_replying_stays_within_the_stream(stream_error):
+    thread = LibP2pNetworkThread(Libp2pSettings(), None, None)
+    stream = SimpleNamespace(
+        read=AsyncMock(return_value=b"request"),
+        write=AsyncMock(side_effect=stream_error),
+        close=AsyncMock(),
+        reset=AsyncMock(),
+    )
+    handler = AsyncMock(return_value=b"response")
+
+    trio.run(thread._build_stream_handler(handler), stream)
+
+    handler.assert_awaited_once_with(b"request")
+    stream.write.assert_awaited_once_with(b"response")
+    stream.close.assert_awaited_once()
+
+
+def test_closed_listener_does_not_abort_advertisement_refresh():
+    host = SimpleNamespace(
+        get_id=lambda: "test-peer", get_addrs=Mock(side_effect=OSError("listener closed"))
+    )
+    thread = LibP2pNetworkThread(Libp2pSettings(), SimpleNamespace(host=host), None)
+    pubsub = SimpleNamespace(publish=AsyncMock())
+
+    trio.run(thread._publish_advertisement, pubsub)
+
+    pubsub.publish.assert_not_awaited()
 
 
 def test_local_peers_exchange_rpc_and_discovery_then_stop(tmp_path):
