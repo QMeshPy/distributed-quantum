@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PharmaStageInspector } from "../src/features/pharma/components/pharma-stage-inspector";
+import { benchmarkMeasurements, benchmarkReference } from "../src/features/pharma/lib/pharma-benchmark";
 import { parsePdbReference } from "../src/features/pharma/lib/pdb-reference";
 import { parseScienceLog, recordedStageSeconds } from "../src/features/pharma/lib/pharma-science";
 import { pharmaSubmission } from "../src/features/pharma/lib/pharma-submission";
@@ -19,7 +20,7 @@ test("recovers the actual working structure from an older run before its first s
 });
 
 test("custom submission normalizes PDB IDs and only sends a visible seed", () => {
-  const fields = { target_pdb_id: " 1iep ", initial_ligand_smiles: " CCO ", max_iterations: 4, candidate_count: 35 };
+  const fields = { target_pdb_id: " 1iep ", seed_source: "provided", initial_ligand_smiles: " CCO ", max_iterations: 4, candidate_count: 35 };
   expect(pharmaSubmission.parse({ ...fields, mode: "optimization" })).toEqual({
     mode: "optimization", target_pdb_id: "1IEP", initial_ligand_smiles: "CCO", max_iterations: 4, candidate_count: 35,
   });
@@ -27,6 +28,27 @@ test("custom submission normalizes PDB IDs and only sends a visible seed", () =>
   expect(pharmaSubmission.safeParse({ ...fields, mode: "discovery", initial_ligand_smiles: "C".repeat(501) }).success).toBe(true);
   expect(pharmaSubmission.safeParse({ ...fields, mode: "optimization", initial_ligand_smiles: "C".repeat(501) }).success).toBe(false);
   expect(pharmaSubmission.safeParse({ ...fields, mode: "discovery", target_pdb_id: "../1IEP" }).success).toBe(false);
+});
+
+test("a seed is submitted only when the user chooses one", () => {
+  const fields = { mode: "optimization", target_pdb_id: "1IEP", max_iterations: 4, candidate_count: 35 };
+  const pool = pharmaSubmission.parse({ ...fields, seed_source: "generated", initial_ligand_smiles: "CCO" });
+  expect(pool.initial_ligand_smiles).toBeUndefined();
+  expect(pool).not.toHaveProperty("seed_source");
+  expect(pharmaSubmission.safeParse({ ...fields, seed_source: "provided", initial_ligand_smiles: " " }).success).toBe(false);
+});
+
+test("benchmarks only supplied matched-assay measurements against the curated reference", () => {
+  const input = { endpoint: "IC50", unit: "nM", assay: "report-4", matched: true, candidateValue: 25, referenceValue: 50 };
+  expect(benchmarkReference(" 1iep ")?.name).toBe("Imatinib");
+  expect(benchmarkReference("4HHB")).toBeUndefined();
+  expect(benchmarkMeasurements.parse(input)).toMatchObject({ direction: "lower", referenceToCandidateRatio: 2 });
+  expect(benchmarkMeasurements.parse({ ...input, candidateValue: 50 }).direction).toBe("equal");
+  expect(benchmarkMeasurements.parse({ ...input, candidateValue: 100 }).direction).toBe("higher");
+  expect(benchmarkMeasurements.safeParse({ ...input, matched: false }).success).toBe(false);
+  expect(benchmarkMeasurements.safeParse({ ...input, assay: " " }).success).toBe(false);
+  expect(benchmarkMeasurements.safeParse({ ...input, candidateValue: 0 }).success).toBe(false);
+  expect(benchmarkMeasurements.safeParse({ ...input, candidateValue: Infinity }).success).toBe(false);
 });
 
 test("uses the PubMed field returned by RCSB when the primary citation lacks a DOI", () => {

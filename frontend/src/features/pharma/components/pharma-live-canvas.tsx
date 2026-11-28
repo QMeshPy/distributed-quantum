@@ -7,6 +7,7 @@ import { Ban, Check, ChevronDown, Loader2 } from "lucide-react";
 import { usePharmaJobLive } from "../hooks/use-pharma-job-live";
 import { LigandViewer } from "./ligand-viewer";
 import { CandidateDossier } from "./candidate-dossier";
+import { PharmaBenchmark } from "./pharma-benchmark";
 import { PharmaReferences } from "./pharma-references";
 import { PharmaPeersDrawer, PharmaPeerTaskProgress } from "./pharma-peers-drawer";
 import { PharmaStageInspector } from "./pharma-stage-inspector";
@@ -381,6 +382,8 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
             </div>
           </section>
         )}
+
+        {isCompleted && candidate && <PharmaBenchmark key={`${jobId}-${candidate.rank}`} pdbId={targetPdbId} rank={candidate.rank} />}
 
         {candidate && (
           <section className="space-y-2 pt-1">

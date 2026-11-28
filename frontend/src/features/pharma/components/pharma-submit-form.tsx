@@ -11,13 +11,14 @@ import { Button } from "@/components/ui/button";
 import { ROUTES } from "@/constants";
 import { usePdbReference } from "../hooks/use-pdb-reference";
 import { useSubmitPharma } from "../hooks/use-submit-pharma";
-import { pharmaFormSchema, pharmaSubmission } from "../lib/pharma-submission";
+import { pharmaSubmission } from "../lib/pharma-submission";
 import { normalizePdbId, pdbEntryUrl, PDB_ID } from "../lib/pdb-reference";
 import { PHARMA_TEMPLATES, type PharmaTemplate } from "../lib/pharma-templates";
 
 const EMPTY_FORM = {
   mode: "discovery" as const,
   target_pdb_id: "",
+  seed_source: "generated" as const,
   initial_ligand_smiles: "",
   max_iterations: 5,
   candidate_count: 100,
@@ -31,11 +32,11 @@ export function PharmaSubmitForm() {
   const router = useRouter();
   const { mutate: submit, isPending } = useSubmitPharma();
   const [preset, setPreset] = useState<PharmaTemplate | null>(null);
-  const form = useForm<z.input<typeof pharmaFormSchema>>({
-    resolver: zodResolver(pharmaFormSchema),
+  const form = useForm<z.input<typeof pharmaSubmission>, unknown, z.output<typeof pharmaSubmission>>({
+    resolver: zodResolver(pharmaSubmission),
     defaultValues: EMPTY_FORM,
   });
-  const [mode, target] = useWatch({ control: form.control, name: ["mode", "target_pdb_id"] });
+  const [mode, target, seedSource] = useWatch({ control: form.control, name: ["mode", "target_pdb_id", "seed_source"] });
   const id = normalizePdbId(target ?? "");
   const reference = usePdbReference(id);
   const validId = PDB_ID.test(id);
@@ -44,16 +45,21 @@ export function PharmaSubmitForm() {
   const choosePreset = (item: PharmaTemplate | null) => {
     setPreset(item);
     form.reset(item ? {
+      ...EMPTY_FORM,
       mode: item.mode,
       target_pdb_id: item.target_pdb_id,
-      initial_ligand_smiles: item.initial_ligand_smiles ?? "",
       max_iterations: item.max_iterations,
       candidate_count: item.candidate_count,
     } : EMPTY_FORM);
   };
 
-  const onSubmit = form.handleSubmit(async (values) => {
-    const payload = pharmaSubmission.parse(values);
+  const choosePresetSeed = () => {
+    if (!preset?.initial_ligand_smiles) return;
+    form.setValue("seed_source", "provided", { shouldDirty: true });
+    form.setValue("initial_ligand_smiles", preset.initial_ligand_smiles, { shouldDirty: true, shouldValidate: true });
+  };
+
+  const onSubmit = form.handleSubmit(async (payload) => {
     if (reference.data === null) {
       form.setError("target_pdb_id", { message: "No RCSB entry was found for this ID." }, { shouldFocus: true });
       return;
@@ -102,7 +108,7 @@ export function PharmaSubmitForm() {
                     <input type="radio" value={value} {...form.register("mode")} className="mt-1 accent-emerald-400" />
                     <span>
                       <span className="block font-medium capitalize text-white/90">{value}</span>
-                      <span className="block text-xs text-white/55">{value === "discovery" ? "Start with a generated pool" : "Start with a seed when provided"}</span>
+                      <span className="block text-xs text-white/55">{value === "discovery" ? "Start with a generated pool" : "Choose a starting point"}</span>
                     </span>
                   </label>
                 ))}
@@ -127,11 +133,31 @@ export function PharmaSubmitForm() {
             </div>
 
             {mode === "optimization" && (
-              <div>
-                <label htmlFor="pharma-seed" className={LABEL}>Seed ligand SMILES <span className="font-normal text-white/55">(optional)</span></label>
-                <textarea id="pharma-seed" rows={3} {...form.register("initial_ligand_smiles")} aria-invalid={Boolean(errors.initial_ligand_smiles)} aria-describedby="pharma-seed-help" spellCheck={false} className={`${INPUT} font-mono`} />
-                <p id="pharma-seed-help" className={errors.initial_ligand_smiles ? ERROR : HELP}>{errors.initial_ligand_smiles?.message ?? "Leave this blank to start from a generated pool."}</p>
-              </div>
+              <fieldset className="space-y-3">
+                <legend className={LABEL}>Starting point</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-sm text-white/85">
+                    <input type="radio" value="generated" {...form.register("seed_source")} className="accent-emerald-400" />
+                    Generated pool
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-sm text-white/85">
+                    <input type="radio" value="provided" {...form.register("seed_source")} className="accent-emerald-400" />
+                    Use a seed ligand
+                  </label>
+                </div>
+                {preset?.initial_ligand_smiles && (
+                  <button type="button" onClick={choosePresetSeed} className="text-sm text-sky-300 hover:underline">
+                    Load the {preset.title} example seed
+                  </button>
+                )}
+                {seedSource === "provided" && (
+                  <div>
+                    <label htmlFor="pharma-seed" className={LABEL}>Seed ligand SMILES</label>
+                    <textarea id="pharma-seed" rows={3} {...form.register("initial_ligand_smiles")} required aria-invalid={Boolean(errors.initial_ligand_smiles)} aria-describedby="pharma-seed-help" spellCheck={false} className={`${INPUT} font-mono`} />
+                    <p id="pharma-seed-help" className={errors.initial_ligand_smiles ? ERROR : HELP}>{errors.initial_ligand_smiles?.message ?? "Enter or paste the SMILES for your chosen starting structure."}</p>
+                  </div>
+                )}
+              </fieldset>
             )}
 
             <div className="grid gap-4 sm:grid-cols-2">
