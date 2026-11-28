@@ -65,6 +65,25 @@ function groupByFragment(tasks: PeerTask[]): [string, PeerTask[]][] {
   return [...groups.entries()];
 }
 
+export function PharmaPeerTaskProgress({ tasks }: { tasks: PeerTask[] }) {
+  if (tasks.length === 0) return null;
+
+  const complete = tasks.filter((task) => task.state === "done").length;
+  const running = tasks.filter((task) => task.state === "running").length;
+  const queued = tasks.filter((task) => task.state === "queued").length;
+  const failed = tasks.filter((task) => task.state === "failed").length;
+  const skipped = tasks.length - complete - running - queued - failed;
+
+  return (
+    <p role="status" className="border-t border-white/[0.05] px-3 py-2 font-mono text-[11px] tabular-nums text-white/65">
+      <span className="font-semibold text-sky-300">VQE tasks</span>{" · "}
+      {complete} of {tasks.length} complete · {running} running · {queued} waiting
+      {failed > 0 && ` · ${failed} failed`}
+      {skipped > 0 && ` · ${skipped} not needed`}
+    </p>
+  );
+}
+
 export function PharmaPeersPanel({ job, liveData, isRunning }: Props) {
   const tasks = liveData?.peer_tasks ?? [];
   const serverTime = liveData?.server_time ?? 0;

@@ -2,12 +2,12 @@
 
 import { PublishToNearButton } from "@/features/agentkit";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Ban, Check, ChevronDown, Loader2 } from "lucide-react";
 import { usePharmaJobLive } from "../hooks/use-pharma-job-live";
 import { LigandViewer } from "./ligand-viewer";
 import { CandidateDossier } from "./candidate-dossier";
-import { PharmaPeersDrawer } from "./pharma-peers-drawer";
+import { PharmaPeersDrawer, PharmaPeerTaskProgress } from "./pharma-peers-drawer";
 import { ChemicalSpacePlot, ConvergencePlot, Figure } from "./science-figures";
 import { LOG_META, STAGE_ICONS, STAGE_ORDER } from "../lib/pharma-stage-config";
 import { fragmentSmilesByEnergy, parseScienceLog } from "../lib/pharma-science";
@@ -79,7 +79,7 @@ function Readout({ label, value, unit, sub, tone = "text-white" }: { label: Reac
   );
 }
 
-function PipelineTrace({ stage, done, iter, maxIter }: { stage: string | null; done: boolean; iter: number; maxIter: number }) {
+function PipelineTrace({ stage, done, iter, maxIter, children }: { stage: string | null; done: boolean; iter: number; maxIter: number; children?: ReactNode }) {
   const current = stage ? PIPELINE.indexOf(stage) : -1;
   return (
     <div className="border border-white/[0.07] bg-white/[0.015]">
@@ -117,6 +117,7 @@ function PipelineTrace({ stage, done, iter, maxIter }: { stage: string | null; d
           <span className="font-mono text-[10px] tabular-nums text-white/45">{iter}/{maxIter}</span>
         </div>
       )}
+      {children}
     </div>
   );
 }
@@ -246,7 +247,11 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling }: Props) {
           </div>
         )}
 
-        <PipelineTrace stage={stage} done={isCompleted} iter={iter} maxIter={maxIter} />
+        <PipelineTrace stage={stage} done={isCompleted} iter={iter} maxIter={maxIter}>
+          {isRunning && liveData?.current_stage === "vqe_computing" && (
+            <PharmaPeerTaskProgress tasks={liveData.peer_tasks} />
+          )}
+        </PipelineTrace>
 
         <div className="grid grid-cols-2 border border-white/[0.07] bg-white/[0.015] sm:grid-cols-3 lg:grid-cols-6">
           <Readout label={<>min ΔG<sub>bind</sub></>} value={bestDg != null ? bestDg.toFixed(2) : "—"} unit={bestDg != null ? "kcal/mol" : undefined} sub="VQC · lower binds tighter" tone="text-emerald-300" />

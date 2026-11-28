@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PharmaPeersPanel } from "../src/features/pharma/components/pharma-peers-drawer";
+import { PharmaPeersPanel, PharmaPeerTaskProgress } from "../src/features/pharma/components/pharma-peers-drawer";
 
 const task = (n, fragment, state, extra = {}) => ({
   task: n,
@@ -18,6 +18,22 @@ const task = (n, fragment, state, extra = {}) => ({
 const job = (extra = {}) => ({ job_id: "pharma_x", status: "running", log_lines: [], ...extra });
 
 const render = (props) => renderToStaticMarkup(<PharmaPeersPanel isRunning {...props} />);
+
+test("shows live task progress before the iteration produces any results", () => {
+  const tasks = [task(1, "fragment-a", "running"), task(2, "fragment-b", "queued")];
+  const renderProgress = (peerTasks) => renderToStaticMarkup(<PharmaPeerTaskProgress tasks={peerTasks} />);
+
+  const first = renderProgress(tasks);
+  expect(first).toContain('role="status"');
+  expect(first).toContain("0 of 2 complete");
+  expect(first).toContain("1 running");
+  expect(first).toContain("1 waiting");
+
+  const next = renderProgress([{ ...tasks[0], state: "done" }, { ...tasks[1], state: "running" }]);
+  expect(next).toContain("1 of 2 complete");
+  expect(next).toContain("1 running");
+  expect(renderProgress([])).toBe("");
+});
 
 describe("pharma peers panel", () => {
   test("groups tasks by fragment and shows each peer's label, short ID, state and timing", () => {
