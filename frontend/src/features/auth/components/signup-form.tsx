@@ -15,7 +15,7 @@ import { signInWithEthereum } from "@/features/auth/lib/siwe";
 import { ROUTES, UI, AUTH, API } from "@/constants";
 
 const emailSchema = z.object({
-  email: z.email(),
+  email: z.email({ error: "Enter a valid email address." }),
 });
 
 const detailsSchema = z.object({
@@ -275,6 +275,7 @@ export function SignupForm() {
 
   return (
     <form
+      noValidate
       onSubmit={emailForm.handleSubmit(handleEmailSubmit)}
       className="flex flex-col gap-6"
     >
@@ -294,6 +295,7 @@ export function SignupForm() {
             type="email"
             placeholder="you@company.com"
             autoComplete="email"
+            error={emailForm.formState.errors.email?.message}
             disabled={emailTaken}
             {...emailForm.register("email", {
               onChange: () => {
@@ -304,11 +306,6 @@ export function SignupForm() {
               },
             })}
           />
-          {emailForm.formState.errors.email && (
-            <p className="text-sm text-danger">
-              {emailForm.formState.errors.email.message}
-            </p>
-          )}
         </div>
       </div>
 
@@ -347,8 +344,8 @@ export function SignupForm() {
             }
             toast.success(UI.SUCCESS.SIGNIN);
             router.push(ROUTES.DASHBOARD);
-          } catch (err: any) {
-            toast.error(err?.message || "Sign-in with Ethereum failed.");
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : "Sign-in with Ethereum failed.");
           } finally {
             setWalletLoading(false);
           }

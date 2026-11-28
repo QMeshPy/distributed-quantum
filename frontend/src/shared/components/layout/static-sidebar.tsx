@@ -28,6 +28,7 @@ export function StaticSidebar({ groups }: StaticSidebarProps) {
                   <li key={link.href}>
                     <Link
                       href={link.href}
+                      aria-current={isActive ? "page" : undefined}
                       className={cn(
                         "flex h-8 items-center rounded-lg px-3 text-sm transition-all duration-150",
                         isActive

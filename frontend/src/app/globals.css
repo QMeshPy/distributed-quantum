@@ -93,6 +93,6 @@
 .hljs-comment, .hljs-quote, .hljs-meta { color: var(--text-secondary); font-style: italic; }
 .hljs-deletion { color: var(--danger); }
 
-::-webkit-scrollbar { width: 4px; height: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: var(--radius-pill); }
+:where([data-app-ui], [data-app-ui] *)::-webkit-scrollbar { width: 6px; height: 6px; }
+:where([data-app-ui], [data-app-ui] *)::-webkit-scrollbar-track { background: transparent; }
+:where([data-app-ui], [data-app-ui] *)::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: var(--radius-pill); }

@@ -16,7 +16,7 @@ export function FinancePageClient() {
       </p>
       <PortfolioUploadPanel />
       <TokenizedPortfolioPanel className="mt-6" />
-      <p className="mt-6 text-sm text-muted-foreground">Have a dataset on Filecoin? <Link href="/vault/filecoin" className="text-primary underline underline-offset-4">Use its saved inputs from the vault.</Link></p>
+      <p className="mt-6 text-sm text-subtle">Have a dataset on Filecoin? <Link href="/vault/filecoin" className="text-info underline underline-offset-4">Use its saved inputs from the vault.</Link></p>
     </div>
   );
 }

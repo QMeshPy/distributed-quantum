@@ -8,7 +8,7 @@ export function registerToast(fn: Push | null) {
   push = fn;
 }
 
-type Extra = Partial<Pick<ToastOptions, "description" | "duration" | "id">>;
+type Extra = Pick<ToastOptions, "description" | "duration" | "id" | "action">;
 const make = (type: ToastOptions["type"]) => (title: string, extra?: Extra) => push?.({ type, title, ...extra });
 
 // Imperative facade over Arc's hook-based toast stack, so non-component code can still raise toasts.

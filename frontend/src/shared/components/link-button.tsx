@@ -1,18 +1,11 @@
-"use client";
+import type { ComponentProps } from "react";
+import Link from "next/link";
+import type { ButtonSize, ButtonVariant } from "@/components/arc/button/button";
+import styles from "@/components/arc/button/button.module.css";
+import { cn } from "@/lib/utils";
 
-import { useRouter } from "next/navigation";
-import { Button, type ButtonProps } from "@/components/arc/button/button";
+type LinkButtonProps = ComponentProps<typeof Link> & { variant?: ButtonVariant; size?: ButtonSize };
 
-// shortcut: router.push, not an <a>, so no middle-click or open-in-new-tab; upgrade when Arc's Button gains an anchor mode.
-export function LinkButton({ href, onClick, ...props }: ButtonProps & { href: string }) {
-  const router = useRouter();
-  return (
-    <Button
-      {...props}
-      onClick={(e) => {
-        onClick?.(e);
-        if (!e.defaultPrevented) router.push(href);
-      }}
-    />
-  );
+export function LinkButton({ variant = "primary", size = "md", className, ...props }: LinkButtonProps) {
+  return <Link {...props} className={cn(styles.button, styles[variant], styles[size], className)} />;
 }

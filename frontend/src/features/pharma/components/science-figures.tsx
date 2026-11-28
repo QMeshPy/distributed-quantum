@@ -25,20 +25,20 @@ import { admetLoad, CHEMICAL_ACCURACY_HA, type EvaluatedMolecule } from "../lib/
 
 // Validated with the dataviz palette script on #07090d (lightness, chroma, CVD, contrast all pass).
 const C = {
-  dg: "#10b981",
-  homo: "#0284c7",
-  lumo: "#d97706",
-  pass: "#10b981",
-  fail: "#e11d48",
-  ink: "rgba(255,255,255,0.78)",
-  muted: "rgba(255,255,255,0.38)",
-  grid: "rgba(255,255,255,0.06)",
-  surface: "#07090d",
+  dg: "var(--series-4)",
+  homo: "var(--series-1)",
+  lumo: "var(--series-3)",
+  pass: "var(--series-4)",
+  fail: "var(--danger)",
+  ink: "var(--foreground)",
+  muted: "var(--text-secondary)",
+  grid: "var(--border)",
+  surface: "var(--background)",
 };
 
 const AXIS_TICK = { fontSize: 10, fill: C.muted, fontFamily: "var(--font-mono, ui-monospace)" };
 const TOOLTIP_STYLE = {
-  background: "#0d1017",
+  background: "var(--surface-raised)",
   border: "1px solid rgba(255,255,255,0.1)",
   borderRadius: 6,
   fontSize: 11,
@@ -62,15 +62,15 @@ export function Figure({
   className?: string;
 }) {
   return (
-    <figure className={`flex min-w-0 flex-col border border-white/[0.07] bg-white/[0.015] ${className}`}>
-      <header className="flex items-baseline gap-2 border-b border-white/[0.05] px-3.5 py-2">
-        <span className="font-serif text-[15px] font-bold leading-none text-white">{panel}</span>
-        <h3 className="text-[11.5px] font-medium tracking-wide text-white/75">{title}</h3>
-        {aside && <div className="ml-auto font-mono text-[10px] text-white/35">{aside}</div>}
+    <figure className={`flex min-w-0 flex-col border border-border bg-surface-muted ${className}`}>
+      <header className="flex items-baseline gap-2 border-b border-border px-3.5 py-2">
+        <span className="font-serif text-[15px] font-bold leading-none text-foreground">{panel}</span>
+        <h3 className="text-[11.5px] font-medium tracking-wide text-foreground">{title}</h3>
+        {aside && <div className="ml-auto font-mono text-[10px] text-subtle">{aside}</div>}
       </header>
       <div className="min-h-0 flex-1">{children}</div>
       {caption && (
-        <figcaption className="border-t border-white/[0.04] px-3.5 py-2 text-[10.5px] leading-relaxed text-white/40">
+        <figcaption className="border-t border-border px-3.5 py-2 text-[10.5px] leading-relaxed text-subtle">
           {caption}
         </figcaption>
       )}
@@ -79,7 +79,7 @@ export function Figure({
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <div className="flex h-full min-h-[160px] items-center justify-center px-4 text-center text-[11px] text-white/30">{children}</div>;
+  return <div className="flex h-full min-h-[160px] items-center justify-center px-4 text-center text-[11px] text-subtle">{children}</div>;
 }
 
 // ── ΔG convergence ────────────────────────────────────────────────────────────
@@ -116,7 +116,7 @@ export function ConvergencePlot({ molecules, fallback }: { molecules: EvaluatedM
             width={46}
             label={{ value: "ΔG (kcal/mol)", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: C.muted }}
           />
-          <ReferenceLine y={0} stroke="rgba(255,255,255,0.18)" strokeDasharray="2 3" />
+          <ReferenceLine y={0} stroke="var(--border-strong)" strokeDasharray="2 3" />
           <Tooltip
             contentStyle={TOOLTIP_STYLE}
             labelFormatter={(n: unknown) => `evaluation ${n}`}
@@ -177,8 +177,8 @@ export function ChemicalSpacePlot({ molecules }: { molecules: EvaluatedMolecule[
               const p = payload?.[0]?.payload as (typeof pts)[number] | undefined;
               if (!p) return null;
               return (
-                <div style={TOOLTIP_STYLE} className="px-2.5 py-1.5 text-white/80">
-                  <p className="max-w-[220px] truncate text-white/50">#{p.n} {p.smiles}</p>
+                <div style={TOOLTIP_STYLE} className="px-2.5 py-1.5 text-foreground">
+                  <p className="max-w-[220px] truncate text-subtle">#{p.n} {p.smiles}</p>
                   <p>MW {p.x.toFixed(1)} · cLogP {p.y.toFixed(2)} · QED {p.qed.toFixed(3)}</p>
                   <p style={{ color: p.pass ? C.pass : C.fail }}>{p.pass ? "✓ ADMET pass" : "✕ ADMET fail"}</p>
                 </div>
@@ -254,7 +254,7 @@ export function OrbitalDiagram({ descriptors, names }: { descriptors: VQEDescrip
     <svg viewBox={`0 0 ${W} ${H}`} className="h-[230px] w-full" role="img" aria-label="Frontier orbital energy diagram">
       {ticks.map((t) => (
         <g key={t}>
-          <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? "rgba(255,255,255,0.18)" : C.grid} strokeDasharray={t === 0 ? "2 3" : undefined} />
+          <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? "var(--border-strong)" : C.grid} strokeDasharray={t === 0 ? "2 3" : undefined} />
           <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" style={AXIS_TICK} fill={C.muted}>{t}</text>
         </g>
       ))}
