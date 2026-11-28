@@ -25,9 +25,10 @@ const STAGES: Record<string, { title: string; explanation: string; output: strin
   cancelled: { title: "Run cancelled", explanation: "The run was cancelled during processing.", output: "Previously recorded activity is shown below when available." },
 };
 
-export function PharmaStageInspector({ stage, current, isRunning, live, lines, status, lastUpdate, delayed, stageSeconds, onReturn }: {
+export function PharmaStageInspector({ stage, current, isRunning, live, lines, status, lastUpdate, delayed, stageSeconds, recordedTime, onReturn }: {
   stage: string; current: string; isRunning: boolean; live?: LiveJobState | null; lines: PipelineLogEntry[];
   status: PharmaJob["status"]; lastUpdate: number; delayed: boolean; stageSeconds: string | null; onReturn: () => void;
+  recordedTime?: string | null;
 }) {
   const explanation = STAGES[stage] ?? STAGES.init;
   const active = isRunning && stage === current;
@@ -53,6 +54,7 @@ export function PharmaStageInspector({ stage, current, isRunning, live, lines, s
       <div className="min-w-0 space-y-2 border-white/10 lg:border-l lg:pl-5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/60">
           <span>{active ? "Background activity" : "Recorded activity"}</span>
+          {recordedTime && <span className="font-mono">{recordedTime} over finished passes</span>}
           {stage !== current && <button type="button" className="text-sky-300 hover:underline" onClick={onReturn}>{isRunning ? `Back to ${STAGE_ICONS[current]?.label ?? "current stage"}` : "Back to run outcome"}</button>}
         </div>
         {work && (

@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PharmaStageInspector } from "../src/features/pharma/components/pharma-stage-inspector";
 import { parsePdbReference } from "../src/features/pharma/lib/pdb-reference";
-import { parseScienceLog } from "../src/features/pharma/lib/pharma-science";
+import { parseScienceLog, recordedStageSeconds } from "../src/features/pharma/lib/pharma-science";
 import { pharmaSubmission } from "../src/features/pharma/lib/pharma-submission";
 
 test("recovers the actual working structure from an older run before its first score", () => {
@@ -59,4 +59,20 @@ test("shows current activity before scoring and excludes the previous iteration'
   expect(html).toContain("17s in this stage");
   expect(html).toContain("Checking cache");
   expect(html).not.toContain("Old worker result");
+});
+
+test("counts the interval from entry to exit for each recorded pass through a stage", () => {
+  const lines = [
+    ["vqe_computing", "00:00:02"],
+    ["vqe_computing", "00:00:13"],
+    ["docking", "00:00:15"],
+    ["iteration", "00:00:17"],
+    ["vqe_computing", "00:00:20"],
+    ["docking", "00:00:26"],
+    ["completed", "00:00:28"],
+  ].map(([stage, time]) => ({ stage, ts: `2026-01-01T${time}Z` }));
+  const durations = recordedStageSeconds(lines);
+  expect(durations.get("vqe_computing")).toBe(19);
+  expect(durations.get("docking")).toBe(7);
+  expect(durations.has("completed")).toBe(false);
 });

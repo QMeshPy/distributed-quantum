@@ -12,7 +12,7 @@ import { PharmaPeersDrawer, PharmaPeerTaskProgress } from "./pharma-peers-drawer
 import { PharmaStageInspector } from "./pharma-stage-inspector";
 import { ChemicalSpacePlot, ConvergencePlot, Figure } from "./science-figures";
 import { LOG_META, STAGE_ICONS, STAGE_ORDER } from "../lib/pharma-stage-config";
-import { fragmentSmilesByEnergy, parseScienceLog } from "../lib/pharma-science";
+import { fragmentSmilesByEnergy, parseScienceLog, parseUtc, recordedStageSeconds } from "../lib/pharma-science";
 import type { PharmaJob, PipelineLogEntry, PipelineLogLevel } from "../types";
 
 const ProteinViewer = dynamic(
@@ -53,11 +53,6 @@ interface Props {
   onCancel: () => void;
   isCancelling: boolean;
   statusRefreshFailed?: boolean;
-}
-
-// Backend timestamps are UTC but may lack a zone suffix; without one JS parses them as local time.
-function parseUtc(ts: string): number {
-  return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(ts) ? ts : `${ts}Z`).getTime();
 }
 
 function formatDuration(totalSec: number): string {
@@ -166,6 +161,7 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
 
   const allLogLines = useMemo(() => job.log_lines ?? [], [job.log_lines]);
   const science = useMemo(() => parseScienceLog(allLogLines), [allLogLines]);
+  const stageTotals = useMemo(() => recordedStageSeconds(allLogLines), [allLogLines]);
   const fragmentNames = useMemo(() => fragmentSmilesByEnergy(science.vqe), [science.vqe]);
   const candidates = job.result?.candidates ?? [];
   const [selected, setSelected] = useState(0);
@@ -179,11 +175,14 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
   const inspectedStage = selectedStage ?? currentStage;
   const iter = Math.max(liveData?.iteration_count ?? 0, science.iteration, job.result?.iterations_used ?? 0);
   const maxIter = science.maxIterations;
-  const bestDg = isCompleted ? (candidates[0]?.vqc_score.binding_affinity_kcal ?? bestMol?.dg ?? null) : (liveData?.best_score ?? bestMol?.dg ?? null);
-  const bestSmiles = isCompleted ? (candidates[0]?.smiles ?? bestMol?.smiles) : (liveData?.best_smiles ?? bestMol?.smiles);
+  const lead = candidates[0];
+  const leadDg = lead?.vqc_score.binding_affinity_kcal;
+  const bestDg = liveData?.best_score ?? bestMol?.dg ?? leadDg ?? null;
+  const bestSmiles = liveData?.best_smiles ?? bestMol?.smiles;
   const workingSmiles = liveData?.candidate?.smiles ?? science.workingCandidate?.smiles;
   const showWorking = isRunning && Boolean(workingSmiles);
-  const displayedSmiles = showWorking ? workingSmiles : bestSmiles;
+  const displayedSmiles = showWorking ? workingSmiles : lead?.smiles ?? bestSmiles;
+  const displayedDg = leadDg ?? bestDg;
   const workingLabel = CANDIDATE_SOURCE[liveData?.candidate?.source ?? ""];
   const passes = molecules.filter((m) => m.admet?.pass).length;
   const peers = new Set(science.vqe.map((v) => v.peer));
@@ -216,7 +215,7 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
   const stageSeconds = liveData?.stage_started_at && dataUpdatedAt
     ? formatDuration(liveData.server_time - liveData.stage_started_at + Math.max(0, now - dataUpdatedAt) / 1000)
     : null;
-  const lead = candidates[0];
+  const recordedSeconds = stageTotals.get(inspectedStage);
   const qubits = [...new Set(lead?.descriptors.map((d) => d.qubit_count) ?? [])].join("/");
 
   return (
@@ -276,6 +275,7 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
           stage={inspectedStage} current={currentStage} isRunning={isRunning} live={liveData}
           lines={allLogLines} status={status} lastUpdate={dataUpdatedAt}
           delayed={Boolean(statusRefreshFailed || liveRefreshFailed)} stageSeconds={stageSeconds}
+          recordedTime={recordedSeconds == null ? null : recordedSeconds < 1 ? "<1s" : formatDuration(recordedSeconds)}
           onReturn={() => setSelectedStage(null)}
         />
 
@@ -302,7 +302,7 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
           <Figure
             panel="b"
             title={showWorking || !displayedSmiles ? "Working structure" : isCompleted ? "Lead compound" : "Best scored structure"}
-            aside={showWorking ? workingLabel : bestDg != null ? `ΔG ${bestDg.toFixed(2)} kcal/mol` : undefined}
+            aside={showWorking ? workingLabel : displayedDg != null ? `ΔG ${displayedDg.toFixed(2)} kcal/mol` : undefined}
             caption={displayedSmiles ? <span className="break-all font-mono">{displayedSmiles}</span> : undefined}
           >
             <div className="flex items-center justify-center bg-black/30 p-4">
@@ -412,7 +412,7 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
             <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/50">Methods</h2>
             <p className="mt-1.5 max-w-[95ch] text-[12px] leading-relaxed text-white/55">
               Target <span className="font-mono text-white/75">{targetPdbId.toUpperCase()}</span> was screened in {mode} mode for{" "}
-              {job.result.iterations_used} of {maxIter || job.result.iterations_used} iteration{job.result.iterations_used === 1 ? "" : "s"}. Each ligand was cut into BRICS
+              {iter} of {maxIter || iter} iteration{iter === 1 ? "" : "s"}. Each ligand was cut into BRICS
               fragments, and VQE found each fragment&apos;s ground state in a {qubits}-qubit active space ({lead.descriptors[0]?.gate_count.toLocaleString()} gates,{" "}
               {lead.descriptors[0]?.vqe_iterations} optimiser steps). {science.vqe.length} VQE solves ran on {peers.size} mesh peer{peers.size === 1 ? "" : "s"}, and each
               energy was checked against exact diagonalisation of the same active space. Fragment placement on a simulated grid was solved as a QUBO with DC-QAOA

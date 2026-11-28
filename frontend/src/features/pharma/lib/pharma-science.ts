@@ -1,4 +1,5 @@
 import type { ADMETResult, PipelineLogEntry } from "../types";
+import { STAGE_ORDER } from "./pharma-stage-config";
 
 /** 1 kcal/mol in hartree: the usual "chemical accuracy" bar for VQE energies. */
 export const CHEMICAL_ACCURACY_HA = 0.0016;
@@ -58,6 +59,28 @@ const RE_ADMET = /ADMET (PASS|FAIL) — MW=([\d.]+)\s+LogP=([-\d.]+)\s+QED=([\d.
 const RE_VQE = /^\s*(\S+): E=([-\d.]+) Ha \(exact ([-\d.]+|n\/a)\), gap=([\d.]+) eV, (\d+) qubits, computed on (\S+)/;
 const RE_HOP = /Hop → (\S+)\s+reason: (.+)$/;
 const RE_WORKING = /^Stage 3 — fragment decomposition: (\S+)$/;
+const TIMED_STAGES = new Set([...STAGE_ORDER, "failed", "cancelled"]);
+
+// Legacy backend timestamps without a zone are UTC.
+export function parseUtc(ts: string): number {
+  return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(ts) ? ts : `${ts}Z`);
+}
+
+export function recordedStageSeconds(lines: PipelineLogEntry[]) {
+  const durations = new Map<string, number>();
+  let previous: { stage: string; startedAt: number } | undefined;
+  for (const { stage, ts } of lines) {
+    if (!stage || !TIMED_STAGES.has(stage) || stage === previous?.stage) continue;
+    const startedAt = parseUtc(ts);
+    if (!Number.isFinite(startedAt) || (previous && startedAt < previous.startedAt)) continue;
+    if (previous) {
+      const seconds = (startedAt - previous.startedAt) / 1000;
+      durations.set(previous.stage, (durations.get(previous.stage) ?? 0) + seconds);
+    }
+    previous = { stage, startedAt };
+  }
+  return durations;
+}
 
 /** Rebuilds the per-iteration science record from the orchestrator's log lines (formats in pharma/orchestrator.py). */
 export function parseScienceLog(lines: PipelineLogEntry[]) {
