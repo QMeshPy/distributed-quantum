@@ -62,8 +62,8 @@ export function MeshPageClient() {
 
       <div className="relative flex-1 overflow-y-auto p-6">
         <div className="pointer-events-none absolute inset-x-0 top-0 overflow-hidden" style={{ height: "350px" }}>
-          
-          
+
+
         </div>
 
         <div className="relative z-10 flex flex-col gap-6">

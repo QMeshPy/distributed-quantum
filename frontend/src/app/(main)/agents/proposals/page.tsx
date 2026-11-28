@@ -130,8 +130,8 @@ export default function ProposalsPage() {
     <div className="relative flex flex-col">
 
       <div className="pointer-events-none absolute inset-x-6 top-0 overflow-hidden" style={{ height: "300px" }}>
-        
-        
+
+
       </div>
 
       <PageHeader

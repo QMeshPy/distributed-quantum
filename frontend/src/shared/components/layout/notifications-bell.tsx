@@ -137,7 +137,7 @@ export function NotificationsBell() {
       {/* Bell trigger */}
       <Button
         variant="ghost"
-       
+
         className="relative h-8 w-8 text-subtle hover:text-foreground"
         onClick={() => setOpen(true)}
       >
@@ -185,7 +185,7 @@ export function NotificationsBell() {
               )}
               <Button
                 variant="ghost"
-               
+
                 onClick={() => setOpen(false)}
                 className="h-7 w-7 text-faint hover:text-foreground"
               >

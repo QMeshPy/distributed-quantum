@@ -30,7 +30,7 @@ function CopyButton({ text }: { text: string }) {
     <Button variant="ghost" size="sm"
       type="button"
       onClick={handleCopy}
-      
+
       aria-label="Copy to clipboard">
       {copied ? (
         <Check className="h-3.5 w-3.5 text-success" />

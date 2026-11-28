@@ -51,7 +51,7 @@ export function ChatInput({ sessionId }: ChatInputProps) {
         <Button
           onClick={handleSend}
           disabled={!input.trim() || !sessionId || sendMessage.isPending}
-         
+
         >
           <Send className="h-4 w-4" />
         </Button>

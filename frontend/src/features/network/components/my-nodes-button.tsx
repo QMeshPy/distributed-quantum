@@ -20,7 +20,7 @@ export function MyNodesButton() {
         </Button>
       </DialogTrigger>
       <DialogContent title="My Registered Nodes">
-        
+
         <div className="flex flex-col gap-3 py-2">
           {nodes.map((node) => (
             <MyNodePanel key={node.peerId} node={node} />

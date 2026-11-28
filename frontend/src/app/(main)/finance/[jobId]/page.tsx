@@ -33,8 +33,8 @@ export default function FinanceDetailPage() {
       </PageHeader>
       <div className="relative flex-1 overflow-y-auto p-6">
         <div className="pointer-events-none absolute inset-x-0 top-0 overflow-hidden" style={{ height: "280px" }}>
-          
-          
+
+
         </div>
 
         <div className="relative z-10">

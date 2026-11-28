@@ -89,8 +89,8 @@ export default function MarketplacePage() {
     <div className="relative flex flex-col">
 
       <div className="pointer-events-none absolute inset-x-6 top-0 overflow-hidden" style={{ height: "300px" }}>
-        
-        
+
+
       </div>
 
       <PageHeader
@@ -196,7 +196,7 @@ export default function MarketplacePage() {
         <DrawerContent title={selected?.agent_name ?? ""}>
           {selected && (
             <>
-              
+
               <div className="mt-6 space-y-4">
                 {selected.specialty && (
                   <Badge  className="bg-accent/15 text-accent border-0">

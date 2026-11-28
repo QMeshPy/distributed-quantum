@@ -313,8 +313,8 @@ function AgentsChatInner() {
   return (
     <div className="relative flex flex-col">
       <div className="pointer-events-none absolute inset-x-6 top-0 overflow-hidden" style={{ height: "300px" }}>
-        
-        
+
+
       </div>
 
       <PageHeader icon={MessageSquare} title="Chat" description="Natural language interface with your AI agent.">

@@ -182,8 +182,8 @@ export default function NotificationsPage() {
   return (
     <div className="relative flex flex-col">
       <div className="pointer-events-none absolute inset-x-0 top-0 overflow-hidden" style={{ height: 320 }}>
-        
-        
+
+
       </div>
 
       {/* Page header */}

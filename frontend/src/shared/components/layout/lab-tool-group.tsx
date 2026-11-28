@@ -184,7 +184,7 @@ export function LabToolGroup({ tool, defaultOpen = false }: LabToolGroupProps) {
 {tool.newLabel && (
           <Button
             variant="ghost"
-           
+
             onClick={() => {
               const href = tool.newHref.includes("?")
                 ? `${tool.newHref}&new=${Date.now()}`

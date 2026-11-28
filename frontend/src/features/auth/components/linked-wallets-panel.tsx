@@ -164,7 +164,7 @@ export function LinkedWalletsPanel() {
                     <Button variant="ghost" size="sm"
                       type="button"
                       onClick={() => copyAddress(wallet.address)}
-                      
+
                       title="Copy full address">
                       {copiedAddress === wallet.address ? (
                         <Check className="h-3.5 w-3.5 text-success" />
@@ -201,7 +201,7 @@ export function LinkedWalletsPanel() {
                   <Button
                     type="button"
                     variant="ghost"
-                   
+
                     onClick={() => handleUnlink(wallet.address)}
                     disabled={unlinkingAddress === wallet.address}
                     loading={unlinkingAddress === wallet.address}

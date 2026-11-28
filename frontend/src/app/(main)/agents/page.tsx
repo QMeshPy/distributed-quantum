@@ -280,7 +280,7 @@ function EmptyState() {
       className="flex flex-col items-center justify-center gap-4 py-20 text-center"
     >
       <div className="relative">
-        
+
         <div
           className="relative flex h-20 w-20 items-center justify-center rounded-full ring-1 ring-border"
           style={{ background: "color-mix(in oklab, var(--foreground) 5%, transparent)" }}
@@ -444,8 +444,8 @@ export default function AgentsOverviewPage() {
   return (
     <div className="relative flex flex-col">
       <div className="pointer-events-none absolute inset-x-6 top-0 overflow-hidden" style={{ height: "420px" }}>
-        
-        
+
+
       </div>
 
       <PageHeader

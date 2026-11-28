@@ -131,7 +131,7 @@ export default function WalletPage() {
     return (
       <div className="relative flex flex-col">
         <div className="pointer-events-none absolute inset-x-6 top-0 overflow-hidden" style={{ height: "300px" }}>
-          
+
         </div>
         <PageHeader icon={Wallet} title="Wallet" description="Your testnet wallet." />
         <div className="relative z-10 flex flex-col items-center gap-6 p-12">
@@ -161,8 +161,8 @@ export default function WalletPage() {
     <div className="relative flex flex-col">
 
       <div className="pointer-events-none absolute inset-x-6 top-0 overflow-hidden" style={{ height: "300px" }}>
-        
-        
+
+
       </div>
 
       <PageHeader
