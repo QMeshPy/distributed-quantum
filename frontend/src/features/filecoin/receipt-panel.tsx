@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Download, ExternalLink, ShieldCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/arc/button/button";
 import {
   anchorLabel,
   downloadBlob,
@@ -59,7 +59,7 @@ export function ReceiptPanel({ receipt }: { receipt: FilecoinReceipt }) {
   }
   return (
     <section
-      className="rounded-xl border border-border bg-card p-5"
+      className="rounded-xl border border-border bg-surface p-5"
       aria-labelledby="receipt-heading"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -67,14 +67,14 @@ export function ReceiptPanel({ receipt }: { receipt: FilecoinReceipt }) {
           <h2 id="receipt-heading" className="font-medium">
             Artifact evidence
           </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-subtle">
             {receipt.size_bytes.toLocaleString()} bytes ·{" "}
             {receipt.copies.length} storage{" "}
             {receipt.copies.length === 1 ? "copy" : "copies"}
           </p>
         </div>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() =>
             downloadBlob(
@@ -91,14 +91,14 @@ export function ReceiptPanel({ receipt }: { receipt: FilecoinReceipt }) {
       </div>
       <dl className="mt-5 space-y-3 text-xs">
         <div>
-          <dt className="text-muted-foreground">Piece CID</dt>
+          <dt className="text-subtle">Piece CID</dt>
           <dd className="mt-1 break-all font-mono leading-relaxed">
             {receipt.piece_cid}
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">SHA256</dt>
-          <dd className="mt-1 break-all font-mono text-muted-foreground">
+          <dt className="text-subtle">SHA256</dt>
+          <dd className="mt-1 break-all font-mono text-subtle">
             {receipt.sha256}
           </dd>
         </div>
@@ -146,12 +146,12 @@ export function ReceiptPanel({ receipt }: { receipt: FilecoinReceipt }) {
         />
       </div>
       {status?.possession.observed_at && (
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="mt-2 text-xs text-subtle">
           Observed {new Date(status.possession.observed_at).toLocaleString()}
         </p>
       )}
       {near && (
-        <ul className="mt-3 space-y-1 text-xs text-muted-foreground">
+        <ul className="mt-3 space-y-1 text-xs text-subtle">
           {near.checks.map((check, index) => (
             <li key={`${check.name}-${index}`}>
               <span className="font-medium text-foreground">
@@ -168,14 +168,14 @@ export function ReceiptPanel({ receipt }: { receipt: FilecoinReceipt }) {
           {busy === "status" ? "Checking storage…" : "Check storage"}
         </Button>
         <Button
-          variant="outline"
+          variant="secondary"
           disabled={!!busy}
           onClick={() => void check("verify")}
         >
           {busy === "verify" ? "Checking NEAR…" : "Check NEAR provenance"}
         </Button>
         <Button
-          variant="outline"
+          variant="secondary"
           disabled={!!busy}
           onClick={() => void download()}
         >
@@ -186,7 +186,7 @@ export function ReceiptPanel({ receipt }: { receipt: FilecoinReceipt }) {
         </Button>
       </div>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-destructive">
+        <p role="alert" className="mt-3 text-sm text-danger">
           {error}
         </p>
       )}
@@ -200,7 +200,7 @@ export function ReceiptPanel({ receipt }: { receipt: FilecoinReceipt }) {
                 href={url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-primary underline-offset-4 hover:underline"
+                className="inline-flex items-center gap-1 text-xs text-info underline-offset-4 hover:underline"
               >
                 View storage transaction <ExternalLink className="size-3" />
               </a>
@@ -216,7 +216,7 @@ function EvidenceLine({ title, detail }: { title: string; detail: string }) {
   return (
     <div className="grid gap-1 px-4 py-3 text-sm sm:grid-cols-[150px_1fr]">
       <span className="font-medium">{title}</span>
-      <span className="text-muted-foreground">{detail}</span>
+      <span className="text-subtle">{detail}</span>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ShieldQuestion, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/arc/button/button";
 import type { ApprovalRequest } from "@/features/agentkit/hooks/use-chat-sessions";
 
 /** Approve / Decline for an agent turn that ended with `request_approval`. */

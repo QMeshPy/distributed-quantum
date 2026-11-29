@@ -40,35 +40,35 @@ export function PharmaStageInspector({ stage, current, isRunning, live, lines, s
   const events = lines.slice(iterationStart + 1).filter((line) => line.stage === stage).slice(-3).reverse();
 
   return (
-    <section className="grid gap-5 rounded-xl border border-sky-400/20 bg-sky-400/[0.045] p-4 sm:p-5 lg:grid-cols-[1.25fr_1fr]" aria-label="Pipeline stage details">
+    <section className="grid gap-5 rounded-xl border border-info/20 bg-info/[0.045] p-4 sm:p-5 lg:grid-cols-[1.25fr_1fr]" aria-label="Pipeline stage details">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-semibold text-white">{explanation.title}</h2>
-          {active && <span className="rounded-full bg-sky-400/15 px-2 py-0.5 text-xs text-sky-200">{status === "queued" ? "Queued" : "In progress"}</span>}
-          {active && stageSeconds && <span className="font-mono text-xs text-white/55">{stageSeconds} in this stage</span>}
+          <h2 className="text-lg font-semibold text-foreground">{explanation.title}</h2>
+          {active && <span className="rounded-full bg-info/15 px-2 py-0.5 text-xs text-info">{status === "queued" ? "Queued" : "In progress"}</span>}
+          {active && stageSeconds && <span className="font-mono text-xs text-subtle">{stageSeconds} in this stage</span>}
         </div>
-        <p className="text-sm leading-relaxed text-white/75">{explanation.explanation}</p>
-        <p className="text-sm leading-relaxed text-white/60">{explanation.output}</p>
-        {source && <a className="inline-flex items-center gap-1 text-xs text-sky-300 hover:underline" href={source.url} target="_blank" rel="noreferrer">{source.label} <ExternalLink className="size-3" aria-hidden /></a>}
+        <p className="text-sm leading-relaxed text-foreground">{explanation.explanation}</p>
+        <p className="text-sm leading-relaxed text-subtle">{explanation.output}</p>
+        {source && <a className="inline-flex items-center gap-1 text-xs text-info hover:underline" href={source.url} target="_blank" rel="noreferrer">{source.label} <ExternalLink className="size-3" aria-hidden /></a>}
       </div>
-      <div className="min-w-0 space-y-2 border-white/10 lg:border-l lg:pl-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/60">
+      <div className="min-w-0 space-y-2 border-border lg:border-l lg:pl-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-subtle">
           <span>{active ? "Background activity" : "Recorded activity"}</span>
           {recordedTime && <span className="font-mono">{recordedTime} over finished passes</span>}
-          {stage !== current && <button type="button" className="text-sky-300 hover:underline" onClick={onReturn}>{isRunning ? `Back to ${STAGE_ICONS[current]?.label ?? "current stage"}` : "Back to run outcome"}</button>}
+          {stage !== current && <button type="button" className="text-info hover:underline" onClick={onReturn}>{isRunning ? `Back to ${STAGE_ICONS[current]?.label ?? "current stage"}` : "Back to run outcome"}</button>}
         </div>
         {work && (
-          <div className="rounded-lg bg-black/25 px-3 py-2 text-sm text-white/90" role="status">
+          <div className="rounded-lg bg-surface-muted px-3 py-2 text-sm text-foreground" role="status">
             <span>{work.label}</span>
-            {work.total != null && work.total > 0 && work.completed != null && <span className="ml-2 font-mono text-xs text-sky-200">{work.completed} / {work.total}</span>}
+            {work.total != null && work.total > 0 && work.completed != null && <span className="ml-2 font-mono text-xs text-info">{work.completed} / {work.total}</span>}
           </div>
         )}
         {events.length > 0 ? (
-          <ul className="space-y-1.5 text-xs leading-relaxed text-white/70">
+          <ul className="space-y-1.5 text-xs leading-relaxed text-foreground">
             {events.map((event, i) => <li key={`${event.ts}-${event.level}-${i}`} className="break-words [overflow-wrap:anywhere]">{event.message.replace(/\s+SMILES:\S+$/, "")}</li>)}
           </ul>
-        ) : <p className="text-xs text-white/55">{active ? "Waiting for the next worker update." : "No events were recorded for this stage."}</p>}
-        {active && <p className={`text-xs ${delayed ? "text-amber-300" : "text-white/55"}`}>{delayed ? "Updates delayed · showing the last received state" : lastUpdate ? `Last checked ${new Date(lastUpdate).toLocaleTimeString()}` : "Connecting to live updates…"}</p>}
+        ) : <p className="text-xs text-subtle">{active ? "Waiting for the next worker update." : "No events were recorded for this stage."}</p>}
+        {active && <p className={`text-xs ${delayed ? "text-warning" : "text-subtle"}`}>{delayed ? "Updates delayed · showing the last received state" : lastUpdate ? `Last checked ${new Date(lastUpdate).toLocaleTimeString()}` : "Connecting to live updates…"}</p>}
       </div>
     </section>
   );

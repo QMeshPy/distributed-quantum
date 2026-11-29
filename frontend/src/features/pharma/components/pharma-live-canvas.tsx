@@ -22,11 +22,11 @@ const ProteinViewer = dynamic(
 );
 
 const STATUS_STYLE: Record<string, string> = {
-  queued: "border-amber-400/40 text-amber-300",
-  running: "border-sky-400/40 text-sky-300",
-  completed: "border-emerald-400/40 text-emerald-300",
-  failed: "border-rose-400/40 text-rose-300",
-  cancelled: "border-white/15 text-white/40",
+  queued: "border-warning/40 text-warning",
+  running: "border-info/40 text-info",
+  completed: "border-success/40 text-success",
+  failed: "border-danger/40 text-danger",
+  cancelled: "border-border text-subtle",
 };
 
 const QUANTUM_LEVELS = new Set<PipelineLogLevel>(["vqe"]);
@@ -74,15 +74,15 @@ function lastStage(lines: PipelineLogEntry[]): string | null {
   return null;
 }
 
-function Readout({ label, value, unit, sub, tone = "text-white" }: { label: React.ReactNode; value: string; unit?: string; sub?: string; tone?: string }) {
+function Readout({ label, value, unit, sub, tone = "text-foreground" }: { label: React.ReactNode; value: string; unit?: string; sub?: string; tone?: string }) {
   return (
-    <div className="min-w-0 border-b border-r border-white/[0.06] px-4 py-3 lg:border-b-0 lg:last:border-r-0">
-      <p className="text-[10px] uppercase tracking-wider text-white/35">{label}</p>
+    <div className="min-w-0 border-b border-r border-border px-4 py-3 lg:border-b-0 lg:last:border-r-0">
+      <p className="text-[10px] uppercase tracking-wider text-subtle">{label}</p>
       <p className={`mt-1 font-mono text-[21px] font-semibold leading-tight tabular-nums ${tone}`}>
         {value}
-        {unit && <span className="ml-1 text-[11px] font-normal text-white/35">{unit}</span>}
+        {unit && <span className="ml-1 text-[11px] font-normal text-subtle">{unit}</span>}
       </p>
-      {sub && <p className="mt-0.5 truncate font-mono text-[10px] text-white/30">{sub}</p>}
+      {sub && <p className="mt-0.5 truncate font-mono text-[10px] text-subtle">{sub}</p>}
     </div>
   );
 }
@@ -93,7 +93,7 @@ function PipelineTrace({ stage, selected, onSelect, done, active, iter, maxIter,
 }) {
   const current = stage ? PIPELINE.indexOf(stage) : -1;
   return (
-    <div className="border border-white/[0.07] bg-white/[0.015]">
+    <div className="border border-border bg-surface-muted">
       <ol className="grid grid-cols-4 sm:grid-cols-8" aria-label="Pipeline stages">
         {PIPELINE.map((key, i) => {
           const state = done || i < current ? "done" : i === current && active ? "active" : "todo";
@@ -101,38 +101,38 @@ function PipelineTrace({ stage, selected, onSelect, done, active, iter, maxIter,
             <li
               key={key}
               aria-current={state === "active" ? "step" : undefined}
-              className={`relative min-w-0 border-b border-r border-white/[0.05] sm:border-b-0 ${state === "active" ? "bg-sky-400/[0.06]" : ""}`}
+              className={`relative min-w-0 border-b border-r border-border sm:border-b-0 ${state === "active" ? "bg-info/[0.06]" : ""}`}
             >
               <button
                 type="button"
                 onClick={() => onSelect(key)}
                 aria-pressed={selected === key}
-                className="block w-full px-3 py-2 text-left hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-400 aria-pressed:bg-white/[0.08]"
+                className="block w-full px-3 py-2 text-left hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-info aria-pressed:bg-surface-muted"
               >
               <div className="flex items-center gap-1.5 font-mono text-[10px]">
-                <span className={state === "done" ? "text-emerald-300" : state === "active" ? "text-sky-300" : "text-white/25"}>
+                <span className={state === "done" ? "text-success" : state === "active" ? "text-info" : "text-subtle"}>
                   {state === "done" ? <Check size={10} aria-hidden /> : state === "active" ? <Loader2 size={10} className="animate-spin" aria-hidden /> : `S${i}`}
                 </span>
-                <span className={state === "todo" ? "text-white/30" : "text-white/80"}>{STAGE_ICONS[key]?.label ?? key}</span>
+                <span className={state === "todo" ? "text-subtle" : "text-foreground"}>{STAGE_ICONS[key]?.label ?? key}</span>
               </div>
-              <p className="mt-0.5 truncate text-[9.5px] text-white/30">{STAGE_METHOD[key]}</p>
+              <p className="mt-0.5 truncate text-[9.5px] text-subtle">{STAGE_METHOD[key]}</p>
               </button>
-              {state === "active" && <span className="absolute inset-x-0 bottom-0 h-px bg-sky-300/70" aria-hidden />}
+              {state === "active" && <span className="absolute inset-x-0 bottom-0 h-px bg-info/70" aria-hidden />}
             </li>
           );
         })}
       </ol>
       {maxIter > 0 && (
-        <div className="flex items-center gap-3 border-t border-white/[0.05] px-3 py-1.5">
-          <span className="font-mono text-[10px] text-white/35">iter</span>
+        <div className="flex items-center gap-3 border-t border-border px-3 py-1.5">
+          <span className="font-mono text-[10px] text-subtle">iter</span>
           <div className="flex flex-1 gap-0.5">
             {Array.from({ length: maxIter }, (_, i) => {
               const finished = done ? i < iter : i < iter - 1;
               const currentIteration = active && i === iter - 1;
-              return <span key={i} className={`h-1.5 flex-1 ${finished ? "bg-emerald-400/60" : currentIteration ? "animate-pulse bg-sky-400/70" : "bg-white/[0.07]"}`} />;
+              return <span key={i} className={`h-1.5 flex-1 ${finished ? "bg-success/60" : currentIteration ? "animate-pulse bg-info/70" : "bg-surface-muted"}`} />;
             })}
           </div>
-          <span className="font-mono text-[10px] tabular-nums text-white/45">{iter}/{maxIter}</span>
+          <span className="font-mono text-[10px] tabular-nums text-subtle">{iter}/{maxIter}</span>
         </div>
       )}
       {children}
@@ -145,10 +145,10 @@ function LogRow({ entry }: { entry: PipelineLogEntry }) {
   const time = new Date(parseUtc(entry.ts)).toLocaleTimeString("en-US", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const message = entry.level === "score" ? entry.message.replace(/\s*SMILES:\S+/, "").trim() : entry.message;
   return (
-    <li className="grid grid-cols-[4.5rem_3.25rem_1fr] items-baseline gap-2 px-4 py-0.5 font-mono text-[10.5px] hover:bg-white/[0.02]">
-      <span className="text-white/25">{time}</span>
+    <li className="grid grid-cols-[4.5rem_3.25rem_1fr] items-baseline gap-2 px-4 py-0.5 font-mono text-[10.5px] hover:bg-surface-muted">
+      <span className="text-subtle">{time}</span>
       <span className={`text-[9.5px] font-semibold ${meta.color}`}>{meta.label}</span>
-      <span className="min-w-0 whitespace-pre-wrap break-words text-white/60">{message}</span>
+      <span className="min-w-0 whitespace-pre-wrap break-words text-subtle">{message}</span>
     </li>
   );
 }
@@ -220,22 +220,22 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
   const qubits = [...new Set(lead?.descriptors.map((d) => d.qubit_count) ?? [])].join("/");
 
   return (
-    <div className="h-full overflow-y-auto bg-[#07090d] [background-image:radial-gradient(rgba(255,255,255,0.035)_1px,transparent_1px)] [background-size:16px_16px]">
-      <header className="sticky top-0 z-10 border-b border-white/[0.07] bg-[#07090d]/90 backdrop-blur">
+    <div className="h-full overflow-y-auto bg-background">
+      <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5 sm:px-6">
           <div className="min-w-0">
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/35">In-silico screen · {mode} · PDB</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-subtle">In-silico screen · {mode} · PDB</p>
             <div className="flex items-center gap-3">
-              <h1 className="font-mono text-[22px] font-semibold tracking-tight text-white">{targetPdbId.toUpperCase()}</h1>
-              <span className={`inline-flex items-center gap-1.5 border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider ${STATUS_STYLE[status] ?? "text-white/50"}`}>
+              <h1 className="font-mono text-[22px] font-semibold tracking-tight text-foreground">{targetPdbId.toUpperCase()}</h1>
+              <span className={`inline-flex items-center gap-1.5 border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider ${STATUS_STYLE[status] ?? "text-subtle"}`}>
                 {isRunning && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" aria-hidden />}
                 {status}
               </span>
             </div>
           </div>
           <dl className="hidden gap-x-5 font-mono text-[10px] md:flex">
-            <div><dt className="text-white/30">run</dt><dd className="max-w-[200px] truncate text-white/60" title={jobId}>{jobId}</dd></div>
-            <div><dt className="text-white/30">submitted (UTC)</dt><dd className="text-white/60">{new Date(parseUtc(job.submitted_at)).toISOString().replace("T", " ").slice(0, 19)}</dd></div>
+            <div><dt className="text-subtle">run</dt><dd className="max-w-[200px] truncate text-subtle" title={jobId}>{jobId}</dd></div>
+            <div><dt className="text-subtle">submitted (UTC)</dt><dd className="text-subtle">{new Date(parseUtc(job.submitted_at)).toISOString().replace("T", " ").slice(0, 19)}</dd></div>
           </dl>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <PharmaPeersDrawer job={job} liveData={liveData} isRunning={isRunning} />
@@ -245,7 +245,7 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
                 type="button"
                 onClick={onCancel}
                 disabled={isCancelling}
-                className="inline-flex h-8 items-center gap-1.5 px-3 text-[12px] font-medium text-rose-300 ring-1 ring-rose-400/30 transition-colors hover:bg-rose-400/10 disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 px-3 text-[12px] font-medium text-danger ring-1 ring-danger/30 transition-colors hover:bg-danger/10 disabled:opacity-50"
               >
                 {isCancelling ? <Loader2 size={12} className="animate-spin" /> : <Ban size={12} />}
                 {isCancelling ? "Cancelling…" : "Abort run"}
@@ -257,7 +257,7 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
 
       <div className="mx-auto max-w-[1440px] space-y-4 px-4 py-5 sm:px-6">
         {job.error && (
-          <div className="border border-rose-400/30 bg-rose-400/[0.05] px-4 py-3 font-mono text-[11.5px] text-rose-300">
+          <div className="border border-danger/30 bg-danger/[0.05] px-4 py-3 font-mono text-[11.5px] text-danger">
             <span className="mr-2 font-semibold">RUN {status.toUpperCase()}</span>
             {job.error}
           </div>
@@ -280,8 +280,8 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
           onReturn={() => setSelectedStage(null)}
         />
 
-        <div className="grid grid-cols-2 border border-white/[0.07] bg-white/[0.015] sm:grid-cols-3 lg:grid-cols-6">
-          <Readout label={<>min ΔG<sub>bind</sub></>} value={bestDg != null ? bestDg.toFixed(2) : "—"} unit={bestDg != null ? "kcal/mol" : undefined} sub={bestDg == null ? "Appears after scoring" : "Predicted affinity"} tone="text-emerald-300" />
+        <div className="grid grid-cols-2 border border-border bg-surface-muted sm:grid-cols-3 lg:grid-cols-6">
+          <Readout label={<>min ΔG<sub>bind</sub></>} value={bestDg != null ? bestDg.toFixed(2) : "—"} unit={bestDg != null ? "kcal/mol" : undefined} sub={bestDg == null ? "Appears after scoring" : "Predicted affinity"} tone="text-success" />
           <Readout label="Ligands scored" value={String(Math.max(molecules.length, liveData?.score_history.length ?? 0))} sub={`${Math.max(passes, liveData?.admet_passes ?? 0)} pass ADMET`} />
           <Readout label="Iterations" value={String(iter)} unit={maxIter ? `/ ${maxIter}` : undefined} sub={science.hops.length ? `${science.hops.length} scaffold hop${science.hops.length === 1 ? "" : "s"}` : undefined} />
           <Readout label="VQE results" value={String(science.vqe.length)} sub={qubits ? `${qubits} qubits / fragment` : "From the run log"} />
@@ -306,11 +306,11 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
             aside={showWorking ? workingLabel : displayedDg != null ? `ΔG ${displayedDg.toFixed(2)} kcal/mol` : undefined}
             caption={displayedSmiles ? <span className="break-all font-mono">{displayedSmiles}</span> : undefined}
           >
-            <div className="flex items-center justify-center bg-black/30 p-4">
+            <div className="flex items-center justify-center bg-surface-muted p-4">
               {displayedSmiles ? (
                 <LigandViewer smiles={displayedSmiles} width={340} height={210} />
               ) : (
-                <p className="text-sm text-white/65">{isRunning ? "A molecular drawing will appear when the pipeline selects the first structure for evaluation." : "The run did not record a scored structure."}</p>
+                <p className="text-sm text-subtle">{isRunning ? "A molecular drawing will appear when the pipeline selects the first structure for evaluation." : "The run did not record a scored structure."}</p>
               )}
             </div>
           </Figure>
@@ -337,15 +337,15 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
         </div>
 
         {molecules.length > 0 && (
-          <section className="border border-white/[0.07] bg-white/[0.015]">
-            <header className="flex flex-wrap items-baseline gap-x-3 border-b border-white/[0.05] px-3.5 py-2">
-              <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/50">Table 1 · Scored ligands</h2>
-              <span className="text-[10.5px] text-white/30">read from the run log, in scoring order</span>
+          <section className="border border-border bg-surface-muted">
+            <header className="flex flex-wrap items-baseline gap-x-3 border-b border-border px-3.5 py-2">
+              <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-subtle">Table 1 · Scored ligands</h2>
+              <span className="text-[10.5px] text-subtle">read from the run log, in scoring order</span>
             </header>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[820px]">
                 <thead>
-                  <tr className="border-b border-white/[0.06] text-left text-[10px] uppercase tracking-wider text-white/35">
+                  <tr className="border-b border-border text-left text-[10px] uppercase tracking-wider text-subtle">
                     <th className="px-3 py-1.5 font-medium">#</th>
                     <th className="px-3 py-1.5 font-medium">Iter</th>
                     <th className="px-3 py-1.5 font-medium">Structure</th>
@@ -359,21 +359,21 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
                     <th className="px-3 py-1.5 font-medium">ADMET</th>
                   </tr>
                 </thead>
-                <tbody className="font-mono text-[11px] tabular-nums text-white/75">
+                <tbody className="font-mono text-[11px] tabular-nums text-foreground">
                   {molecules.map((m, i) => (
-                    <tr key={`${i}-${m.smiles}`} className={`border-b border-white/[0.03] ${m === bestMol ? "bg-emerald-400/[0.05]" : ""}`}>
-                      <td className="px-3 py-1 text-white/40">{i + 1}</td>
-                      <td className="px-3 py-1 text-white/40">{m.iteration}</td>
+                    <tr key={`${i}-${m.smiles}`} className={`border-b border-border ${m === bestMol ? "bg-success/[0.05]" : ""}`}>
+                      <td className="px-3 py-1 text-subtle">{i + 1}</td>
+                      <td className="px-3 py-1 text-subtle">{m.iteration}</td>
                       <td className="px-1 py-0.5"><div className="w-[84px]"><LigandViewer smiles={m.smiles} width={80} height={52} /></div></td>
-                      <td className="max-w-[260px] truncate px-3 py-1 text-white/85" title={m.smiles}>{m.smiles}</td>
-                      <td className={`px-3 py-1 text-right ${m === bestMol ? "font-semibold text-emerald-300" : ""}`}>{m.dg.toFixed(2)}</td>
-                      <td className="px-3 py-1 text-right text-white/45">[{m.ciLo.toFixed(2)}, {m.ciHi.toFixed(2)}]</td>
+                      <td className="max-w-[260px] truncate px-3 py-1 text-foreground" title={m.smiles}>{m.smiles}</td>
+                      <td className={`px-3 py-1 text-right ${m === bestMol ? "font-semibold text-success" : ""}`}>{m.dg.toFixed(2)}</td>
+                      <td className="px-3 py-1 text-right text-subtle">[{m.ciLo.toFixed(2)}, {m.ciHi.toFixed(2)}]</td>
                       <td className="px-3 py-1 text-right">{m.admet?.mw.toFixed(1) ?? "—"}</td>
                       <td className="px-3 py-1 text-right">{m.admet?.logp.toFixed(2) ?? "—"}</td>
-                      <td className={`px-3 py-1 text-right ${m.admet && m.admet.qed < 0.4 ? "text-rose-300" : ""}`}>{m.admet?.qed.toFixed(3) ?? "—"}</td>
+                      <td className={`px-3 py-1 text-right ${m.admet && m.admet.qed < 0.4 ? "text-danger" : ""}`}>{m.admet?.qed.toFixed(3) ?? "—"}</td>
                       <td className="px-3 py-1 text-right">{m.admet?.sa.toFixed(2) ?? "—"}</td>
                       <td className="px-3 py-1">
-                        {m.admet ? <span className={m.admet.pass ? "text-emerald-300" : "text-rose-300"}>{m.admet.pass ? "✓ pass" : "✕ fail"}</span> : <span className="text-white/30">pending</span>}
+                        {m.admet ? <span className={m.admet.pass ? "text-success" : "text-danger"}>{m.admet.pass ? "✓ pass" : "✕ fail"}</span> : <span className="text-subtle">pending</span>}
                       </td>
                     </tr>
                   ))}
@@ -388,7 +388,7 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
         {candidate && (
           <section className="space-y-2 pt-1">
             <div className="flex flex-wrap items-center gap-3">
-              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/35">Figure 2 · Candidate dossier</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-subtle">Figure 2 · Candidate dossier</p>
               {candidates.length > 1 && (
                 <div role="tablist" aria-label="Candidate" className="flex flex-wrap gap-1">
                   {candidates.map((c, i) => (
@@ -398,7 +398,7 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
                       role="tab"
                       aria-selected={i === selected}
                       onClick={() => setSelected(i)}
-                      className={`border px-2 py-0.5 font-mono text-[10.5px] ${i === selected ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-200" : "border-white/10 text-white/45 hover:text-white/75"}`}
+                      className={`border px-2 py-0.5 font-mono text-[10.5px] ${i === selected ? "border-success/50 bg-success/10 text-success" : "border-border text-subtle hover:text-foreground"}`}
                     >
                       Cpd {c.rank} · {c.vqc_score.binding_affinity_kcal.toFixed(2)}
                     </button>
@@ -411,10 +411,10 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
         )}
 
         {lead && job.result && (
-          <section className="border-l-2 border-white/10 py-1 pl-4">
-            <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/50">Methods</h2>
-            <p className="mt-1.5 max-w-[95ch] text-[12px] leading-relaxed text-white/55">
-              Target <span className="font-mono text-white/75">{targetPdbId.toUpperCase()}</span> was screened in {mode} mode for{" "}
+          <section className="border-l-2 border-border py-1 pl-4">
+            <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-subtle">Methods</h2>
+            <p className="mt-1.5 max-w-[95ch] text-[12px] leading-relaxed text-subtle">
+              Target <span className="font-mono text-foreground">{targetPdbId.toUpperCase()}</span> was screened in {mode} mode for{" "}
               {iter} of {maxIter || iter} iteration{iter === 1 ? "" : "s"}. Each ligand was cut into BRICS
               fragments, and VQE found each fragment&apos;s ground state in a {qubits}-qubit active space ({lead.descriptors[0]?.gate_count.toLocaleString()} gates,{" "}
               {lead.descriptors[0]?.vqe_iterations} optimiser steps). {science.vqe.length} VQE solves ran on {peers.size} mesh peer{peers.size === 1 ? "" : "s"}, and each
@@ -427,25 +427,25 @@ export function PharmaLiveCanvas({ job, onCancel, isCancelling, statusRefreshFai
           </section>
         )}
 
-        <section className="border border-white/[0.07] bg-black/40">
+        <section className="border border-border bg-surface-muted">
           <div className="flex items-center gap-3 px-4 py-2.5">
             <button type="button" onClick={() => setLogOpen((o) => !o)} aria-expanded={logOpen} className="flex flex-1 items-center gap-2 text-left">
-              <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/50">Run log</h3>
-              {isRunning && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-300" aria-hidden />}
-              <span className="font-mono text-[10px] text-white/30">{shownLog.length} lines</span>
-              <ChevronDown size={13} className={`ml-auto text-white/40 transition-transform ${logOpen ? "rotate-180" : ""}`} aria-hidden />
+              <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-subtle">Run log</h3>
+              {isRunning && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-info" aria-hidden />}
+              <span className="font-mono text-[10px] text-subtle">{shownLog.length} lines</span>
+              <ChevronDown size={13} className={`ml-auto text-subtle transition-transform ${logOpen ? "rotate-180" : ""}`} aria-hidden />
             </button>
             {logOpen && (
-              <label className="flex items-center gap-1.5 font-mono text-[10px] text-white/40">
-                <input type="checkbox" checked={quantumLog} onChange={(e) => setQuantumLog(e.target.checked)} className="accent-amber-400" />
+              <label className="flex items-center gap-1.5 font-mono text-[10px] text-subtle">
+                <input type="checkbox" checked={quantumLog} onChange={(e) => setQuantumLog(e.target.checked)} className="accent-warning" />
                 VQE lines
               </label>
             )}
           </div>
           {logOpen && (
-            <div ref={logScrollRef} className="max-h-[340px] overflow-y-auto border-t border-white/[0.06] py-2">
+            <div ref={logScrollRef} className="max-h-[340px] overflow-y-auto border-t border-border py-2">
               {shownLog.length === 0 ? (
-                <p className="flex items-center gap-2 px-4 py-6 text-[11px] text-white/30">
+                <p className="flex items-center gap-2 px-4 py-6 text-[11px] text-subtle">
                   {isRunning && <Loader2 size={12} className="animate-spin" />}
                   {isRunning ? "Waiting for the pipeline to start…" : "No events"}
                 </p>
