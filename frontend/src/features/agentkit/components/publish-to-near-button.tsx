@@ -2,8 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Loader2, ShieldCheck } from "lucide-react";
-import { toast } from "@/shared/lib/toast";
-import { Button } from "@/components/arc/button/button";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { QUERY_KEYS_AGENTKIT } from "@/constants/query-keys";
 import { fetchNearPublication, publishExperiments } from "@/features/agentkit/lib/near-publish";
 
@@ -42,7 +42,7 @@ export function PublishToNearButton({ jobId }: { jobId: string }) {
     <Button
       type="button"
       size="sm"
-      variant="secondary"
+      variant="outline"
       disabled={publish.isPending}
       onClick={() => publish.mutate()}
       className="h-8 cursor-pointer gap-1.5"

@@ -23,7 +23,7 @@ test("signed-out vault keeps storage mutations disabled and offers sign in", () 
   expect(html).toContain('href="/signin"');
   const publish = [
     ...html.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g),
-  ].find((button) => button[2].replace(/<[^>]*>/g, "").trim() === "Publish file");
+  ].find((button) => button[2].endsWith("Publish file"));
   expect(publish?.[1]).toContain('disabled=""');
   expect(html).toContain("Calibration");
 });

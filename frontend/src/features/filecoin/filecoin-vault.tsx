@@ -11,11 +11,18 @@ import {
   RefreshCw,
   Wallet,
 } from "lucide-react";
-import { Button } from "@/components/arc/button/button";
-import { Input } from "@/components/arc/input/input";
-import { Checkbox } from "@/components/arc/checkbox/checkbox";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/arc/tabs/tabs";
-import { Dialog, DialogContent } from "@/components/arc/dialog/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { PageHeader } from "@/shared/components/layout/page-header";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import {
@@ -50,8 +57,10 @@ type TaskRun = {
   error?: string;
 };
 const selectClass =
-  "h-9 w-full rounded-lg border border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent";
-const panelClass = "rounded-xl border border-border bg-surface p-5";
+  "h-9 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const panelClass = "rounded-xl border border-border bg-card p-5";
+const tabClass =
+  "min-h-8 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm";
 
 export function FilecoinVault() {
   const { user, loading } = useAuth();
@@ -444,10 +453,12 @@ export function FilecoinWorkspace({
     <div className="flex flex-col">
       <PageHeader
         icon={Archive}
+        label="Vault / Filecoin"
         title="Filecoin research vault"
         description="Publish research artifacts, verify their storage, and continue from saved work."
+        glow="blue"
       >
-        <span className="rounded-full border border-info/30 bg-info/10 px-3 py-1.5 text-xs text-info">
+        <span className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs text-primary">
           Calibration · test tokens
         </span>
       </PageHeader>
@@ -456,7 +467,7 @@ export function FilecoinWorkspace({
           <div className="w-full max-w-sm">
             <label
               htmlFor="filecoin-agent"
-              className="mb-2 block text-xs font-medium text-subtle"
+              className="mb-2 block text-xs font-medium text-muted-foreground"
             >
               Storage agent
             </label>
@@ -478,7 +489,7 @@ export function FilecoinWorkspace({
             </select>
           </div>
           <Button
-            variant="secondary"
+            variant="outline"
             onClick={() => {
               setLoading(true);
               void refresh();
@@ -490,8 +501,8 @@ export function FilecoinWorkspace({
           </Button>
         </div>
         {!authLoading && !userId && (
-          <p className="text-sm text-subtle">
-            <Link href="/signin" className="text-info underline">
+          <p className="text-sm text-muted-foreground">
+            <Link href="/signin" className="text-primary underline">
               Sign in
             </Link>{" "}
             to view your Filecoin artifacts.
@@ -500,14 +511,14 @@ export function FilecoinWorkspace({
         {!loading && available && !accounts.length && (
           <div className={panelClass}>
             <h2 className="font-medium">Connect a storage agent</h2>
-            <p className="mt-2 text-sm text-subtle">
+            <p className="mt-2 text-sm text-muted-foreground">
               Your account has no configured Filecoin wallet yet. Ask the
               project operator to connect a Calibration wallet to one of your
               agents.
             </p>
             <Link
               href="/agents"
-              className="mt-3 inline-flex items-center gap-1 text-sm text-info"
+              className="mt-3 inline-flex items-center gap-1 text-sm text-primary"
             >
               Open agents <ArrowUpRight className="size-4" />
             </Link>
@@ -521,16 +532,16 @@ export function FilecoinWorkspace({
             <p className="font-medium">
               {busy ? "Operation in progress" : "Check the previous operation"}
             </p>
-            <p className="mt-1 text-sm text-subtle">
+            <p className="mt-1 text-sm text-muted-foreground">
               {pending.label}. A reply may arrive after the transaction is
               submitted; another write is paused until this is resolved.
             </p>
-            <p className="mt-2 break-all font-mono text-xs text-subtle">
+            <p className="mt-2 break-all font-mono text-xs text-muted-foreground">
               {pending.operation_id}
             </p>
             <Button
               className="mt-3"
-              variant="secondary"
+              variant="outline"
               disabled={!!busy}
               onClick={() => void checkPending()}
             >
@@ -541,7 +552,7 @@ export function FilecoinWorkspace({
         {error && (
           <p
             role="alert"
-            className="rounded-lg border border-danger/25 bg-danger/5 px-4 py-3 text-sm text-danger"
+            className="rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive"
           >
             {error}
           </p>
@@ -556,17 +567,17 @@ export function FilecoinWorkspace({
           </p>
         )}
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList aria-label="Filecoin workspace">
-            <TabsTrigger value="archive">
+          <TabsList className="grid w-full grid-cols-2 gap-1 group-data-horizontal/tabs:h-auto sm:inline-flex sm:w-fit">
+            <TabsTrigger className={tabClass} value="archive">
               Publish
             </TabsTrigger>
-            <TabsTrigger value="proofs">
+            <TabsTrigger className={tabClass} value="proofs">
               Saved evidence
             </TabsTrigger>
-            <TabsTrigger value="funding">
+            <TabsTrigger className={tabClass} value="funding">
               Agent funding
             </TabsTrigger>
-            <TabsTrigger value="resume">
+            <TabsTrigger className={tabClass} value="resume">
               Use a dataset
             </TabsTrigger>
           </TabsList>
@@ -574,13 +585,18 @@ export function FilecoinWorkspace({
             <div className="grid gap-4 lg:grid-cols-2">
               <section className={panelClass}>
                 <h2 className="font-medium">Archive a completed run</h2>
-                <p className="mb-5 mt-2 text-sm text-subtle">
+                <p className="mb-5 mt-2 text-sm text-muted-foreground">
                   Preserve its inputs, results, execution plan and NEAR
                   provenance together.
                 </p>
+                <label
+                  htmlFor="archive-run"
+                  className="mb-2 block text-xs text-muted-foreground"
+                >
+                  Completed circuit run ID
+                </label>
                 <Input
                   id="archive-run"
-                  label="Completed circuit run ID"
                   value={runId}
                   onChange={(e) => setRunId(e.target.value)}
                   placeholder="Run ID from your lab"
@@ -607,13 +623,18 @@ export function FilecoinWorkspace({
               </section>
               <section className={panelClass}>
                 <h2 className="font-medium">Publish a file or dataset</h2>
-                <p className="mb-5 mt-2 text-sm text-subtle">
+                <p className="mb-5 mt-2 text-sm text-muted-foreground">
                   Store an experiment package, a finance CSV, or a pharma task
                   dataset.
                 </p>
+                <label
+                  htmlFor="artifact-file"
+                  className="mb-2 block text-xs text-muted-foreground"
+                >
+                  File · 127 bytes to 16 MiB
+                </label>
                 <Input
                   id="artifact-file"
-                  label="File · 127 bytes to 16 MiB"
                   type="file"
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                 />
@@ -627,28 +648,35 @@ export function FilecoinWorkspace({
                 </Button>
               </section>
             </div>
-            <div className="mt-4">
+            <label className="mt-4 flex items-start gap-3 text-sm text-muted-foreground">
               <Checkbox
-                label="Make this research public"
-                description="Anyone with its receipt may retrieve it."
                 checked={consent}
                 onCheckedChange={(value) => setConsent(value === true)}
               />
-            </div>
+              <span>
+                I want to publish this research publicly. Anyone with its
+                receipt may retrieve it.
+              </span>
+            </label>
           </TabsContent>
           <TabsContent value="proofs" className="mt-4 space-y-4">
             <div className={panelClass}>
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h2 className="font-medium">Your stored research</h2>
-                  <p className="mt-1 text-sm text-subtle">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     Choose an artifact or open a receipt shared with you.
                   </p>
                 </div>
                 <div>
+                  <label
+                    htmlFor="receipt-file"
+                    className="mb-2 block text-xs text-muted-foreground"
+                  >
+                    Import receipt JSON
+                  </label>
                   <Input
                     id="receipt-file"
-                    label="Import receipt JSON"
                     type="file"
                     accept=".json,application/json"
                     onChange={(e) => void importReceipt(e.target.files?.[0])}
@@ -657,7 +685,7 @@ export function FilecoinWorkspace({
               </div>
               <div className="mt-5 space-y-2">
                 {artifacts.length === 0 ? (
-                  <p className="py-5 text-sm text-subtle">
+                  <p className="py-5 text-sm text-muted-foreground">
                     No storage operations yet. Publish a file to keep its
                     evidence here.
                   </p>
@@ -678,13 +706,13 @@ export function FilecoinWorkspace({
                             setError((e as Error).message);
                           }
                         }}
-                        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-3 text-left transition-colors hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
+                        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-3 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                       >
                         <span className="min-w-0">
                           <span className="block break-all font-mono text-xs">
                             {receipt?.piece_cid ?? item.operation_id}
                           </span>
-                          <span className="mt-1 block text-xs text-subtle">
+                          <span className="mt-1 block text-xs text-muted-foreground">
                             {item.agent_id}
                             {receipt?.copies.length
                               ? ` · Dataset ${receipt.copies.map((copy) => copy.data_set_id).join(", ")}`
@@ -712,10 +740,10 @@ export function FilecoinWorkspace({
           <TabsContent value="funding" className="mt-4">
             <section className={panelClass}>
               <div className="flex items-center gap-2">
-                <Wallet className="size-5 text-info" />
+                <Wallet className="size-5 text-primary" />
                 <h2 className="font-medium">Agent storage wallet</h2>
               </div>
-              <p className="mt-2 break-all font-mono text-xs text-subtle">
+              <p className="mt-2 break-all font-mono text-xs text-muted-foreground">
                 {account?.address ?? "Select a configured agent"}
               </p>
               <div className="my-6 grid grid-cols-2 gap-5 md:grid-cols-4">
@@ -741,7 +769,7 @@ export function FilecoinWorkspace({
                 />
               </div>
               {account && (
-                <p className="mb-5 text-sm text-subtle">
+                <p className="mb-5 text-sm text-muted-foreground">
                   Limits: {account.max_monthly_usdfc} test USDFC/month,{" "}
                   {account.max_lockup_usdfc} locked. Funding targets{" "}
                   {account.retention_days} days of runway; storage does not
@@ -750,9 +778,14 @@ export function FilecoinWorkspace({
               )}
               <div className="flex flex-wrap items-end gap-3">
                 <div>
+                  <label
+                    htmlFor="storage-amount"
+                    className="mb-2 block text-xs text-muted-foreground"
+                  >
+                    Amount in test USDFC
+                  </label>
                   <Input
                     id="storage-amount"
-                    label="Amount in test USDFC"
                     className="w-40"
                     type="number"
                     min="0"
@@ -766,7 +799,7 @@ export function FilecoinWorkspace({
                   Deposit test USDFC
                 </Button>
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   disabled={!canWrite}
                   onClick={() => payment("approve")}
                 >
@@ -780,25 +813,25 @@ export function FilecoinWorkspace({
                   href={transactionUrl(lastTx)!}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-4 inline-flex items-center gap-1 text-sm text-info"
+                  className="mt-4 inline-flex items-center gap-1 text-sm text-primary"
                 >
                   View confirmed transaction <ArrowUpRight className="size-4" />
                 </a>
               )}
               <details className="mt-6 border-t border-border pt-4">
-                <summary className="cursor-pointer text-sm text-subtle">
+                <summary className="cursor-pointer text-sm text-muted-foreground">
                   Withdraw or end storage
                 </summary>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Button
-                    variant="secondary"
+                    variant="outline"
                     disabled={!canWrite}
                     onClick={() => payment("withdraw")}
                   >
                     Withdraw amount
                   </Button>
                   <Button
-                    variant="secondary"
+                    variant="outline"
                     disabled={!canWrite}
                     onClick={() => payment("revoke")}
                   >
@@ -807,16 +840,21 @@ export function FilecoinWorkspace({
                 </div>
                 <div className="mt-4 flex flex-wrap items-end gap-3">
                   <div>
+                    <label
+                      htmlFor="end-dataset"
+                      className="mb-2 block text-xs text-muted-foreground"
+                    >
+                      Dataset ID
+                    </label>
                     <Input
                       id="end-dataset"
-                      label="Dataset ID"
                       value={datasetId}
                       onChange={(e) => setDatasetId(e.target.value)}
                       placeholder="From its storage receipt"
                     />
                   </div>
                   <Button
-                    variant="danger"
+                    variant="destructive"
                     disabled={!canWrite || !datasetId}
                     onClick={() => payment("terminate")}
                   >
@@ -829,19 +867,24 @@ export function FilecoinWorkspace({
           <TabsContent value="resume" className="mt-4 space-y-4">
             <div className={panelClass}>
               <h2 className="font-medium">Choose the saved inputs</h2>
-              <p className="mt-2 text-sm text-subtle">
+              <p className="mt-2 text-sm text-muted-foreground">
                 Select an artifact in Saved evidence, or import its receipt
                 below. The input bytes are verified before execution.
               </p>
+              <label
+                htmlFor="dataset-receipt"
+                className="mb-2 mt-4 block text-xs text-muted-foreground"
+              >
+                Dataset receipt JSON
+              </label>
               <Input
                 id="dataset-receipt"
-                label="Dataset receipt JSON"
                 type="file"
                 accept=".json,application/json"
                 onChange={(e) => void importReceipt(e.target.files?.[0])}
               />
               {selected && (
-                <p className="mt-3 break-all font-mono text-xs text-info">
+                <p className="mt-3 break-all font-mono text-xs text-primary">
                   {selected.piece_cid}
                 </p>
               )}
@@ -849,25 +892,33 @@ export function FilecoinWorkspace({
             <div className="grid gap-4 lg:grid-cols-2">
               <section className={panelClass}>
                 <h2 className="font-medium">Continue pharma tasks</h2>
-                <p className="mb-4 mt-2 text-sm text-subtle">
+                <p className="mb-4 mt-2 text-sm text-muted-foreground">
                   Use a pharma task dataset. Reusing the same run ID restores
                   completed tasks; unfinished tasks are sent to available
                   workers.
                 </p>
+                <label
+                  htmlFor="task-run"
+                  className="mb-2 block text-xs text-muted-foreground"
+                >
+                  Task run ID
+                </label>
                 <Input
                   id="task-run"
-                  label="Task run ID"
                   value={taskId}
                   onChange={(e) => setTaskId(e.target.value)}
                   placeholder="A name you can reuse to resume"
                 />
-                <div className="mt-4">
+                <label className="mt-4 flex items-start gap-3 text-sm text-muted-foreground">
                   <Checkbox
-                    label="Publish completed task checkpoints using this agent’s storage allowance."
                     checked={taskConsent}
                     onCheckedChange={(value) => setTaskConsent(value === true)}
                   />
-                </div>
+                  <span>
+                    Publish completed task checkpoints using this agent’s
+                    storage allowance.
+                  </span>
+                </label>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Button
                     disabled={
@@ -881,7 +932,7 @@ export function FilecoinWorkspace({
                     Run or resume tasks
                   </Button>
                   <Button
-                    variant="secondary"
+                    variant="outline"
                     disabled={!!busy || !taskId || !available}
                     onClick={() => void taskStatus()}
                   >
@@ -889,14 +940,14 @@ export function FilecoinWorkspace({
                   </Button>
                 </div>
                 {task && (
-                  <div className="mt-4 rounded-lg bg-surface-muted p-3 text-sm">
+                  <div className="mt-4 rounded-lg bg-muted p-3 text-sm">
                     <p className="font-medium">
                       {task.state.replaceAll("_", " ")}
                     </p>
                     {task.error && (
-                      <p className="mt-1 text-danger">{task.error}</p>
+                      <p className="mt-1 text-destructive">{task.error}</p>
                     )}
-                    <p className="mt-1 text-subtle">
+                    <p className="mt-1 text-muted-foreground">
                       {task.checkpoint
                         ? "A checkpoint is saved."
                         : "No checkpoint saved yet."}
@@ -905,7 +956,7 @@ export function FilecoinWorkspace({
                       <Button
                         className="mt-2"
                         size="sm"
-                        variant="secondary"
+                        variant="outline"
                         onClick={() => {
                           setSelected(parseReceipt(task.checkpoint));
                           setTab("proofs");
@@ -919,14 +970,19 @@ export function FilecoinWorkspace({
               </section>
               <section className={panelClass}>
                 <h2 className="font-medium">Model a saved finance dataset</h2>
-                <p className="mb-4 mt-2 text-sm text-subtle">
+                <p className="mb-4 mt-2 text-sm text-muted-foreground">
                   Run portfolio analysis on the exact CSV retained on Filecoin.
                   Storage preserves the data; it does not establish its market
                   source.
                 </p>
+                <label
+                  htmlFor="portfolio-budget"
+                  className="mb-2 block text-xs text-muted-foreground"
+                >
+                  Assets to select
+                </label>
                 <Input
                   id="portfolio-budget"
-                  label="Assets to select"
                   className="w-28"
                   type="number"
                   min="1"
@@ -950,14 +1006,14 @@ export function FilecoinWorkspace({
                 {financeJob && (
                   <Link
                     href={`/finance/${encodeURIComponent(financeJob)}`}
-                    className="mt-4 flex items-center gap-1 text-sm text-info"
+                    className="mt-4 flex items-center gap-1 text-sm text-primary"
                   >
                     Open finance job <ArrowUpRight className="size-4" />
                   </Link>
                 )}
                 <Link
                   href="/finance/history"
-                  className="mt-4 block text-xs text-subtle underline underline-offset-4"
+                  className="mt-4 block text-xs text-muted-foreground underline underline-offset-4"
                 >
                   Finance history
                 </Link>
@@ -968,7 +1024,7 @@ export function FilecoinWorkspace({
         {!!busy && (
           <p
             role="status"
-            className="flex items-center gap-2 text-xs text-subtle"
+            className="flex items-center gap-2 text-xs text-muted-foreground"
           >
             <Loader2 className="size-3 animate-spin" />
             {busy}… Keep this operation ID while confirmation is pending.
@@ -981,16 +1037,20 @@ export function FilecoinWorkspace({
           if (!open && !busy) setIntent(null);
         }}
       >
-        <DialogContent title={intent?.label ?? "Confirm operation"} description={intent?.detail}>
-          <div className="rounded-lg bg-surface-muted p-3 text-xs">
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{intent?.label}</DialogTitle>
+            <DialogDescription>{intent?.detail}</DialogDescription>
+          </DialogHeader>
+          <div className="rounded-lg bg-muted p-3 text-xs">
             <p>Filecoin Calibration · no real tokens</p>
-            <p className="mt-2 break-all font-mono text-subtle">
+            <p className="mt-2 break-all font-mono text-muted-foreground">
               {account?.address}
             </p>
           </div>
-          <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <DialogFooter>
             <Button
-              variant="secondary"
+              variant="outline"
               disabled={!!busy}
               onClick={() => setIntent(null)}
             >
@@ -1002,7 +1062,7 @@ export function FilecoinWorkspace({
             >
               {busy ? "Waiting for confirmation…" : "Confirm"}
             </Button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
@@ -1020,9 +1080,9 @@ function Amount({
 }) {
   return (
     <div>
-      <p className="text-xs text-subtle">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-2 font-mono text-xl">{value}</p>
-      <p className="mt-1 text-[11px] text-subtle">{unit}</p>
+      <p className="mt-1 text-[11px] text-muted-foreground">{unit}</p>
     </div>
   );
 }

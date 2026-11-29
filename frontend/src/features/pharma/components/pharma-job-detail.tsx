@@ -11,7 +11,7 @@ const PharmaLiveCanvas = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div role="status" className="flex h-64 items-center justify-center gap-2 text-sm text-subtle">
+      <div role="status" className="flex h-64 items-center justify-center gap-2 text-sm text-white/65">
         <Loader2 size={18} className="animate-spin" aria-hidden /> Loading the run timeline…
       </div>
     ),
@@ -24,7 +24,7 @@ export function PharmaJobDetail({ jobId }: { jobId: string }) {
 
   if (isLoading) {
     return (
-      <div role="status" className="flex h-64 items-center justify-center gap-2 text-sm text-subtle">
+      <div role="status" className="flex h-64 items-center justify-center gap-2 text-sm text-white/65">
         <Loader2 size={18} className="animate-spin" aria-hidden /> Loading run status…
       </div>
     );
