@@ -12,8 +12,9 @@ const policy = {
 
 const replay = {
   market: {
-    training: { first_block: 530170049, last_block: 530190048, swap_count: 966 },
-    holdout: { first_block: 530190049, last_block: 530198048, swap_count: 428 },
+    pool_id: "0xreplay-pool",
+    training: { first_block: 530170049, last_block: 530190048, swap_count: 966, input_sha256: "training-digest" },
+    holdout: { first_block: 530190049, last_block: 530198048, swap_count: 428, input_sha256: "holdout-digest" },
   },
   ranges: [[195300, 196000], [195700, 196300]],
   fixed: policy,
@@ -60,4 +61,13 @@ test("degenerate shortfall reports the exact frequency alone", () => {
   }} />);
   expect(html).toContain("100%");
   expect(html).not.toContain("Iterative quantum amplitude estimation");
+});
+
+test("comparison plots the returned training and holdout values on the same scale", () => {
+  const html = renderToStaticMarkup(<ArbitrumReplayResults result={replay} />);
+  expect(html.match(/<meter\b/g)).toHaveLength(6);
+  expect(html).toContain('max="1" value="0.718758"');
+  expect(html).toContain('max="1" value="0.759902"');
+  expect(html).toContain("Benchmark details");
+  expect(html).toContain("holdout-digest");
 });

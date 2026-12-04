@@ -9,6 +9,7 @@ type ReplayWindow = {
   first_block: number;
   last_block: number;
   swap_count: number;
+  input_sha256: string;
 };
 
 type ReplayPolicy = {
@@ -20,7 +21,7 @@ type ReplayPolicy = {
 };
 
 export type ArbitrumReplay = {
-  market: { training: ReplayWindow; holdout: ReplayWindow };
+  market: { pool_id: string; training: ReplayWindow; holdout: ReplayWindow };
   ranges: [number, number][];
   fixed: ReplayPolicy;
   exact: ReplayPolicy;

@@ -16,6 +16,7 @@ export const BREADCRUMB_LABELS: Record<string, string> = {
   history: "History",
   risk: "Risk",
   finance: "Financial",
+  arbitrum: "Arbitrum liquidity replay",
   quantum: "Quantum Details",
   "fragment-flow": "Quantum Details",
   docs: "Docs",

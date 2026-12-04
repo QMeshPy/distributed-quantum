@@ -108,3 +108,19 @@ test("Arbitrum replay validates contiguous windows and the gas budget", async ()
     expect(arbitrumReplaySchema.safeParse({ ...arbitrumReplayDefaults, ...overrides }).success).toBe(false);
   }
 });
+
+test("Arbitrum replay reports a missing backend route as service unavailable", async () => {
+  const { POST } = await import("../src/app/api/finance/arbitrum/route");
+  user = { id: "owner", email: "owner@example.test" };
+  assertion = "Bearer signed-owner";
+  globalThis.fetch = mock(async () => Response.json({ detail: "Not Found" }, { status: 404 }));
+
+  const response = await POST(new Request("https://app.test/api/finance/arbitrum", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ first_block: 1, training_end_block: 2, last_block: 3 }),
+  }));
+
+  expect(response.status).toBe(503);
+  expect((await response.json()).detail).toContain("is unavailable in this environment");
+});
