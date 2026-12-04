@@ -21,6 +21,8 @@ A research platform that treats quantum operations as network services. A FastAP
 
 The same infrastructure powers a QAOA portfolio optimizer that benchmarks quantum against classical baselines.
 
+The [Arbitrum AMM API](backend/docs/arbitrum-amm.md) compares liquidity ranges with exact search and distributed QAOA, estimates execution shortfall, and calculates unsigned competitive fees.
+
 [Watch the demo video](https://www.loom.com/share/8c5a546cb99a4a98996e738bf23c3e7a)
 
 > **Scope:** this is a proof-of-concept on simulators, not a quantum hardware stack. Auth is dev-mode only.

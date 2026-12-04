@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 PHARMA_VQE = "pharma.vqe"
+AMM_QAOA_BATCH = "amm.qaoa.batch"
 
 
 def run_pharma_vqe(payload: dict[str, Any]) -> dict[str, Any]:
@@ -17,4 +18,13 @@ def run_pharma_vqe(payload: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-TASK_KINDS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {PHARMA_VQE: run_pharma_vqe}
+def run_amm_qaoa_batch(payload: dict[str, Any]) -> dict[str, Any]:
+    from quantum_backend_v2.application.amm_qaoa import evaluate_parameter_batch
+
+    return evaluate_parameter_batch(payload)
+
+
+TASK_KINDS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
+    PHARMA_VQE: run_pharma_vqe,
+    AMM_QAOA_BATCH: run_amm_qaoa_batch,
+}

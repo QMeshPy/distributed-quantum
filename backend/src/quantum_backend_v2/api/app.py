@@ -33,6 +33,7 @@ from quantum_backend_v2.api.deps.wallet import build_wallet_service
 from quantum_backend_v2.api.errors import register_exception_handlers
 from quantum_backend_v2.api.routers import discovery_router, system_router
 from quantum_backend_v2.api.routers.agent import router as agent_router
+from quantum_backend_v2.api.routers.amm import build_amm_router
 from quantum_backend_v2.api.routers.chains import build_chains_router
 from quantum_backend_v2.api.routers.circuits import build_circuits_router
 from quantum_backend_v2.api.routers.credits import build_credits_router
@@ -238,6 +239,11 @@ def create_app(
 
     register_exception_handlers(app)
     app.include_router(build_chains_router(registry=chain_registry))
+    app.include_router(
+        build_amm_router(
+            dispatcher=PeerTaskDispatcher(discovery_service=discovery_service, timeout_seconds=8)
+        )
+    )
     if filecoin_service is not None:
         app.include_router(build_filecoin_router(service=filecoin_service))
 

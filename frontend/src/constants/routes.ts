@@ -20,6 +20,7 @@ export const ROUTES = {
   NETWORK_SERVICES: "/network/services",
   NETWORK_ZONES: "/network/zones",
   FINANCE: "/finance",
+  FINANCE_ARBITRUM: "/finance/arbitrum",
   FINANCE_HISTORY: "/finance/history",
   financeDetail: (id: string) => `/finance/${id}` as const,
   financeQuantum: (id: string) => `/finance/${id}/quantum` as const,

@@ -30,6 +30,12 @@ describe("authentication proxy", () => {
     expect(response.status).toBe(307);
   });
 
+  test("keeps the Arbitrum page protected and delegates API authentication", () => {
+    expect(proxy(request("/finance/arbitrum")).status).toBe(307);
+    expect(proxy(request("/api/finance/arbitrum")).status).toBe(200);
+    expect(proxy(request("/api/finance/arbitrum/other")).status).toBe(307);
+  });
+
   test("lets the Filecoin API enforce its session without redirecting JSON requests to HTML", () => {
     expect(proxy(request("/api/filecoin/accounts")).status).toBe(200);
     expect(proxy(request("/api/filecoin-malicious/accounts")).status).toBe(307);

@@ -15,7 +15,12 @@ const PUBLIC_PREFIX_PATHS = [
   API.X402.ROOT,
 ];
 
-const PUBLIC_EXACT_PATHS = ["/robots.txt", "/sitemap.xml"];
+const PUBLIC_EXACT_PATHS = [
+  "/robots.txt",
+  "/sitemap.xml",
+  // The replay route validates the signed-in user and returns a JSON 401.
+  API.FINANCE.ARBITRUM_REPLAY,
+];
 
 function isLandingPath(pathname: string): boolean {
   return pathname === "" || pathname === "/";
