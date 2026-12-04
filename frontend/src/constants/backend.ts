@@ -45,6 +45,7 @@ export const BACKEND = {
   FINANCE: {
     LIST: `${BASE_URL}/api/v1/finance`,
     SUBMIT: `${BASE_URL}/api/v1/finance/submit`,
+    ARBITRUM_REPLAY: `${BASE_URL}/api/v1/amm/arbitrum/analyze`,
     TOKENIZED_ASSETS: `${BASE_URL}/api/v1/finance/tokenized-assets`,
     TOKENIZED_PORTFOLIO: `${BASE_URL}/api/v1/finance/tokenized-portfolio`,
     DETAIL: (id: string) => `${BASE_URL}/api/v1/finance/${id}` as const,

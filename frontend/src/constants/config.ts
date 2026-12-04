@@ -1,4 +1,15 @@
 export const CONFIG = {
+  ARBITRUM_REPLAY: {
+    MAX_BLOCK_SPAN: 20_000,
+    DEFAULTS: {
+      first_block: 530_170_049,
+      training_end_block: 530_190_048,
+      last_block: 530_198_048,
+      capital_usdc: 1000,
+      gas_usdc: 2,
+      shortfall_bps: 8,
+    },
+  },
   TRIAL_DURATION_MS: 1 * 60 * 60 * 1000,
   STALE_TIME_MS: 30_000,
   PROVENANCE_TIMEOUT_MS: 30_000,

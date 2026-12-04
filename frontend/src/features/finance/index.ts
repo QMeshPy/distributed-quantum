@@ -7,6 +7,7 @@ export { FinanceQuantumSummary } from "./components/finance-quantum-summary";
 export { FinanceHistoryTable } from "./components/finance-history-table";
 
 // Page-level client components
+export { ArbitrumReplayPageClient } from "./components/arbitrum-replay-page-client";
 export { FinancePageClient } from "./components/finance-page-client";
 
 // Hooks

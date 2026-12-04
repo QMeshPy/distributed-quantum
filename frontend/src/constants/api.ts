@@ -56,6 +56,7 @@ export const API = {
   FINANCE: {
     LIST: "/api/finance",
     CREATE: "/api/finance",
+    ARBITRUM_REPLAY: "/api/finance/arbitrum",
     TOKENIZED_ASSETS: "/api/finance/tokenized-assets",
     TOKENIZED_PORTFOLIO: "/api/finance/tokenized-portfolio",
     JOB: (jobId: string) => `/api/finance/${jobId}` as const,

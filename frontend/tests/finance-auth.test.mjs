@@ -61,3 +61,50 @@ for (const workflow of ["finance", "options", "risk"]) {
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   });
 }
+
+test("Arbitrum replay requires a signed session and preserves upstream errors", async () => {
+  const { POST } = await import("../src/app/api/finance/arbitrum/route");
+  const payload = { first_block: 530170049, training_end_block: 530190048, last_block: 530198048 };
+  const request = () => new Request("https://app.test/api/finance/arbitrum", {
+    method: "POST",
+    headers: { Authorization: "Bearer spoofed", "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  globalThis.fetch = mock(async (url, init) => {
+    expect(new URL(url).pathname).toBe("/api/v1/amm/arbitrum/analyze");
+    expect(init.method).toBe("POST");
+    expect(init.headers.get("Authorization")).toBe("Bearer signed-owner");
+    expect(init.headers.get("Content-Type")).toBe("application/json");
+    expect(JSON.parse(init.body)).toEqual(payload);
+    return Response.json({ detail: "Arbitrum analysis timed out." }, { status: 504 });
+  });
+
+  const plainTextRequest = new Request("https://app.test/api/finance/arbitrum", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  expect((await POST(plainTextRequest)).status).toBe(415);
+  expect((await POST(request())).status).toBe(401);
+  expect(globalThis.fetch).not.toHaveBeenCalled();
+
+  user = { id: "owner", email: "owner@example.test" };
+  assertion = "Bearer signed-owner";
+  const response = await POST(request());
+  expect(response.status).toBe(504);
+  expect(await response.json()).toEqual({ detail: "Arbitrum analysis timed out." });
+  expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+});
+
+test("Arbitrum replay validates contiguous windows and the gas budget", async () => {
+  const { arbitrumReplaySchema, arbitrumReplayDefaults } =
+    await import("../src/features/finance/schemas/arbitrum-replay.schema");
+  expect(arbitrumReplaySchema.safeParse(arbitrumReplayDefaults).success).toBe(true);
+  for (const overrides of [
+    { first_block: arbitrumReplayDefaults.first_block - 1 },
+    { last_block: arbitrumReplayDefaults.training_end_block },
+    { gas_usdc: arbitrumReplayDefaults.capital_usdc + 1 },
+    { first_block: NaN },
+  ]) {
+    expect(arbitrumReplaySchema.safeParse({ ...arbitrumReplayDefaults, ...overrides }).success).toBe(false);
+  }
+});

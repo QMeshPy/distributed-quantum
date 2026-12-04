@@ -6,6 +6,10 @@ Set `QB2_ARBITRUM_ONE_RPC_URL` in the backend environment to an Arbitrum One pro
 
 ## Compare liquidity policies
 
+In QMeshPy, sign in and open **Finance → Arbitrum liquidity replay** to run the
+preset benchmark or enter custom block windows. The page displays the comparison,
+shortfall, and worker execution and can download the complete analysis as JSON.
+
 ```sh
 curl -X POST http://localhost:8081/api/v1/amm/arbitrum/analyze \
   -H "Authorization: Bearer ${QMesh_BEARER_TOKEN}" \
