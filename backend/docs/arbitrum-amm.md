@@ -2,7 +2,15 @@
 
 The authenticated API analyzes finalized native ETH/USDC swaps from one Uniswap v4 pool on Arbitrum One. It compares liquidity policies, estimates historical execution shortfall, and calculates an unsigned competitive fee from caller-supplied output amounts.
 
-Set `QB2_ARBITRUM_ONE_RPC_URL` in the backend environment to an Arbitrum One provider that supports finalized blocks and historical `eth_getLogs`. The application validates chain ID and reads the official Uniswap PoolManager. Workers and the coordinator need the same code version to dispatch AMM QAOA batches over the existing compute protocol.
+Docker Compose uses the public Arbitrum One RPC at `https://arb1.arbitrum.io/rpc` by default. To use another provider, set `QB2_ARBITRUM_ONE_RPC_URL` in the root `.env`. When running the backend outside Docker Compose, set the variable in the backend process environment. The provider must support finalized blocks and historical `eth_getLogs`.
+
+Recreate the backend container to apply the Compose configuration:
+
+```sh
+docker compose up -d --no-deps --force-recreate backend
+```
+
+The application validates the chain ID and reads the official Uniswap PoolManager. Workers and the coordinator need the same code version to dispatch AMM QAOA batches over the existing compute protocol.
 
 ## Compare liquidity policies
 
