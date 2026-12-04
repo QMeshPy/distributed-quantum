@@ -1,0 +1,64 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(1.25rem, 4cqw, 2.75rem);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: linear-gradient(118deg, var(--surface-dark), color-mix(in srgb, var(--chart-1) 14%, var(--surface-dark-elevated)));
+}
+
+.hero::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background-image:
+    linear-gradient(to right, var(--hairline) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--hairline) 1px, transparent 1px);
+  background-size: 2rem 2rem;
+  mask-image: linear-gradient(100deg, transparent 40%, black);
+}
+
+.empty {
+  display: grid;
+  min-height: 14rem;
+  justify-items: center;
+  align-content: center;
+  padding: 1.5rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 1rem;
+  background: var(--surface-soft);
+  text-align: center;
+}
+
+.meter {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  background: transparent;
+}
+
+.training {
+  --meter-fill: var(--chart-3);
+}
+
+.holdout {
+  --meter-fill: var(--chart-2);
+}
+
+.meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: 999px;
+  background: var(--secondary);
+}
+
+.meter::-webkit-meter-optimum-value {
+  border-radius: 999px;
+  background: var(--meter-fill);
+}
+
+.meter::-moz-meter-bar {
+  border-radius: 999px;
+  background: var(--meter-fill);
+}

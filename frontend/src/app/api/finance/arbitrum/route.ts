@@ -27,6 +27,9 @@ export async function POST(request: Request) {
       },
       UI.ARBITRUM_REPLAY.SIGN_IN,
     );
+    if (response.status === 404) {
+      return Response.json({ detail: UI.ARBITRUM_REPLAY.UNAVAILABLE }, { status: 503 });
+    }
     return Response.json(await response.json(), { status: response.status });
   } catch {
     return Response.json({ detail: UI.ARBITRUM_REPLAY.UNREACHABLE }, { status: 502 });
